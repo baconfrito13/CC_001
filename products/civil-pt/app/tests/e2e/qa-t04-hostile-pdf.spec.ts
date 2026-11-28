@@ -12,6 +12,7 @@ import {
   T,
   test,
 } from "./app-helpers";
+import { uniqueIp } from "./helpers";
 
 /**
  * T-04 / SEC-03 (defect D-003) on the production build: a hostile PDF costs the account that sent
@@ -25,8 +26,13 @@ import {
 
 const copy = T.projects.pt;
 
-/** Ask the health route every 100 ms until stopped; the slowest answer is how long anyone waited. */
+/**
+ * Ask the health route about once a second until stopped; the slowest answer is how long anyone
+ * waited. It has its own client address: the route allows 60 checks a minute per client, and the
+ * other tests of the suite call it from the shared address.
+ */
 function watchHealth(request: APIRequestContext) {
+  const headers = { "x-forwarded-for": uniqueIp() };
   let running = true;
   let slowest = 0;
   let failures = 0;
@@ -34,13 +40,13 @@ function watchHealth(request: APIRequestContext) {
     while (running) {
       const started = Date.now();
       try {
-        const response = await request.get("/api/health", { timeout: 20_000 });
+        const response = await request.get("/api/health", { headers, timeout: 20_000 });
         if (response.status() !== 200) failures += 1;
       } catch {
         failures += 1;
       }
       slowest = Math.max(slowest, Date.now() - started);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
     }
   })();
   return {
