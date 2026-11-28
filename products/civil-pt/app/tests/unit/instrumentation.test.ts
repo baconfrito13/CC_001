@@ -76,3 +76,120 @@ describe("boot check (src/instrumentation.ts)", () => {
     await expect(boot()).resolves.toBeUndefined();
   });
 });
+
+describe("error reporting at boot and per request (NFR operation)", () => {
+  const DSN = "https://abc123publickey@o4510.ingest.de.sentry.io/4511223344";
+
+  beforeEach(() => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("VERCEL_ENV", "");
+    for (const name of [
+      "DATA_ADAPTER",
+      "STORAGE_ADAPTER",
+      "AUTH_ADAPTER",
+      "SENTRY_DSN",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+  });
+  afterEach(async () => {
+    const { setErrorHook } = await import("@/lib/core/logger");
+    setErrorHook(null);
+    (globalThis as unknown as Record<symbol, unknown>)[Symbol.for("rastoplan.reporter")] =
+      undefined; // reason: the private slot of the process-wide reporter
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("ops: without SENTRY_DSN the server boots with a reporter that does nothing", async () => {
+    const calls = vi.fn();
+    vi.stubGlobal("fetch", calls);
+    vi.resetModules();
+    const { register, onRequestError } = await import("@/instrumentation");
+    await register();
+    const { getReporter } = await import("@/lib/ops/install");
+    expect(getReporter().enabled).toBe(false);
+    await onRequestError(
+      new Error("boom"),
+      { path: "/x", method: "GET", headers: {} },
+      {
+        routerKind: "App Router",
+        routePath: "/[locale]/app",
+        routeType: "render",
+        renderSource: "react-server-components",
+        revalidateReason: undefined,
+        renderType: "dynamic",
+      },
+    );
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it("ops: with a DSN, an error Next.js catches is reported by route template and kind only", async () => {
+    const sent: string[] = [];
+    vi.stubEnv("SENTRY_DSN", DSN);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sent.push(String(init.body));
+        return new Response("{}");
+      }),
+    );
+    vi.resetModules();
+    const { register, onRequestError } = await import("@/instrumentation");
+    await register();
+    const error = Object.assign(new Error("failed for ana@empresa.pt"), {
+      digest: "1234567890",
+    });
+    await onRequestError(
+      error,
+      {
+        path: "/pt/app/projetos/6b1f6b0e?email=ana@empresa.pt",
+        method: "GET",
+        headers: {},
+      },
+      {
+        routerKind: "App Router",
+        routePath: "/[locale]/app/projetos/[id]",
+        routeType: "render",
+        renderSource: "react-server-components",
+        revalidateReason: undefined,
+        renderType: "dynamic",
+      },
+    );
+    expect(sent).toHaveLength(1);
+    const text = sent[0] ?? "";
+    expect(text).not.toContain("ana@");
+    expect(text).not.toContain("6b1f6b0e");
+    const payload = JSON.parse(text.split("\n")[2] ?? "{}");
+    expect(payload.tags).toMatchObject({
+      route: "/[locale]/app/projetos/[id]",
+      route_type: "render",
+      digest: "1234567890",
+    });
+  });
+
+  it("ops: an error line the logger writes (a failure a handler answered with a 500) is reported too", async () => {
+    const sent: string[] = [];
+    vi.stubEnv("SENTRY_DSN", DSN);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sent.push(String(init.body));
+        return new Response("{}");
+      }),
+    );
+    vi.resetModules();
+    const { register } = await import("@/instrumentation");
+    await register();
+    const { createLogger } = await import("@/lib/core/logger");
+    createLogger(() => {}).error("checkout_request_failed", {
+      route: "/api/checkout",
+      error_code: "StripeError",
+    });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const payload = JSON.parse(sent[0]?.split("\n")[2] ?? "{}");
+    expect(payload.message).toBe("checkout_request_failed");
+    expect(payload.tags).toEqual({ route: "/api/checkout", error_code: "StripeError" });
+  });
+});

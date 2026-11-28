@@ -34,6 +34,18 @@ export interface Logger {
 
 export type LogSink = (level: LogLevel, line: string) => void;
 
+/**
+ * Where an `error` log line is also reported (the error tracker, once it is installed). It gets
+ * the same static message and allow-listed fields as the log line, never anything else.
+ */
+export type ErrorHook = (msg: string, fields: LogFields) => void;
+let errorHook: ErrorHook | null = null;
+
+/** Install (or with `null`, remove) the hook that sees every `error` line of every logger. */
+export function setErrorHook(hook: ErrorHook | null): void {
+  errorHook = hook;
+}
+
 const allowed = new Set<string>(LOG_FIELDS);
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
 
@@ -62,6 +74,18 @@ export function createLogger(
       if (allowed.has(key) && value !== undefined) entry[key] = redact(value);
     }
     sink(level, JSON.stringify(entry));
+    if (level === "error" && errorHook) {
+      try {
+        const reported: LogFields = {};
+        for (const [key, value] of Object.entries(entry)) {
+          if (allowed.has(key))
+            reported[key as LogField] = value as string | number | boolean;
+        }
+        errorHook(String(entry.msg), reported);
+      } catch {
+        // An error tracker that fails must never make the code that logged the error fail.
+      }
+    }
   };
   return {
     debug: (msg, fields) => write("debug", msg, fields),

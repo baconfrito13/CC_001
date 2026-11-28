@@ -92,7 +92,6 @@ export function scrubEvent(event: SentryEvent): SentryEvent {
   const out: SentryEvent = {};
   for (const key of [
     "event_id",
-    "timestamp",
     "platform",
     "level",
     "release",
@@ -100,6 +99,7 @@ export function scrubEvent(event: SentryEvent): SentryEvent {
   ] as const) {
     if (event[key] !== undefined) out[key] = event[key];
   }
+  if (event.timestamp !== undefined) out.timestamp = event.timestamp;
   if (typeof event.message === "string") out.message = scrubText(event.message);
   else if (event.message && typeof event.message === "object") {
     const text = event.message.formatted ?? event.message.message;
