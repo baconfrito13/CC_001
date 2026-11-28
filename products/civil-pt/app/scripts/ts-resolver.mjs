@@ -18,6 +18,10 @@ async function tryTypeScript(url, context, nextResolve) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  // `server-only` throws outside a React Server Components build: a script is server code.
+  if (specifier === "server-only") {
+    return { url: "data:text/javascript,export {}", shortCircuit: true };
+  }
   if (specifier.startsWith("@/") && !/\.[a-z]+$/i.test(specifier)) {
     const found = await tryTypeScript(
       new URL(specifier.slice(2), SRC).href,

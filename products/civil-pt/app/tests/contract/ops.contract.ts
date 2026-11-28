@@ -30,10 +30,11 @@ export function defineOpsContract(label: string, create: () => Promise<Harness>)
 
       const ok = await oneSheet(user);
       const bad = await oneSheet(user);
+      // One at a time: claiming takes whichever queued sheet is first, not a chosen one.
       await submit(user, ok.sheet.id, minutes(11));
-      await submit(user, bad.sheet.id, minutes(11));
       await claimAndFinish(ok.sheet.id, "ready", minutes(12));
-      await claimAndFinish(bad.sheet.id, "failed", minutes(13), {
+      await submit(user, bad.sheet.id, minutes(13));
+      await claimAndFinish(bad.sheet.id, "failed", minutes(14), {
         failureReason: "internal",
       });
 
