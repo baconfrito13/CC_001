@@ -40,7 +40,7 @@ async function defaultDeps(): Promise<AuthHandlerDeps> {
 
 const BODY_LIMIT = 2_000;
 
-function applyCookies(
+export function applyCookies(
   response: NextResponse,
   cookies: readonly CookieToSet[],
 ): NextResponse {
