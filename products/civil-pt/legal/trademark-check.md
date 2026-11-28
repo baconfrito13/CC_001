@@ -19,7 +19,7 @@
 
 | Fonte | URL | Consulta(s) usada(s) | Resultado (n.º de registos relevantes) |
 |---|---|---|---|
-| TMview | https://www.tmdn.org/tmview/ | `rastoplan` (2026-11-28, duas tentativas: a da `brand` e a do `legal` com 45 s de espera) | **Não verificado**: a página não sai do estado de carregamento no ambiente do agente. **Repetir manualmente** (HT-03) |
+| TMview | https://www.tmdn.org/tmview/ | `rastoplan` (2026-11-28, duas tentativas: a da `brand` e a do `legal` com 45 s de espera) | **Não verificado**: a página não sai do estado de carregamento no ambiente do agente; na repetição da fase `legal` (v2, 2026-11-28) o pedido à API de pesquisa foi rejeitado pelo servidor («The requested URL was rejected»). **Repetir manualmente** (HT-03) |
 | EUIPO eSearch plus | https://euipo.europa.eu/eSearch/ | `rastoplan` (`brand`); `rastaplan` e `rastoplano` (`legal`, 2026-11-28; pesquisa básica «contém», todas as bases) | `rastoplan`: marcas 0, desenhos 0, titulares 0. `rastaplan`: 0. `rastoplano`: 0. Termo `rasto`: 106 resultados por correspondência dentro de outras palavras (CRASTO, KERASTONE, DURASTONE, INFRASTOP, VARASTO24); nenhum «RASTO» nem «RASTOPLAN» na página 1 lida |
 | INPI Portugal (pesquisa de marcas) | https://servicosonline.inpi.justica.gov.pt/pesquisas/ | `rastoplan` | **Não verificado**: o portal bloqueia o acesso automático. **Repetir manualmente** (HT-03) |
 | OMPI Global Brand Database | https://branddb.wipo.int/ | `rastoplan` («contains the word»); `rasto` | `rastoplan`: «No results found!». `rasto`: 40 resultados; «RASTO» exato: Índia cl. 25 (2019) e cl. 11 (2014, 2021); Chile cl. 6 e 19 (Harsco, 2008); Alemanha cl. 6 (expirada 1999); EUA cl. 6 e 19 (terminada 2021). Nenhuma em 9, 42 ou 35 |
