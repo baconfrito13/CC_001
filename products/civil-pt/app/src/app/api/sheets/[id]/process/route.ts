@@ -1,12 +1,14 @@
-import { problem } from "@/lib/core/problem";
+import { handleProcessSheet } from "@/lib/processing/handlers";
 
 export const dynamic = "force-dynamic";
-
 /**
- * POST /api/sheets/:id/process: processing arrives with slice S-04 (queue, ledger, executor).
- * Until then the sheet list already shows "Processar" once a scale is set (US-03 criterion 2)
- * and this answers 501, which the page turns into a plain message. S-04 replaces this file.
+ * With PROCESSING_MODE=after the sheet runs in `after()`, which lives as long as the route:
+ * 300 s is the Vercel Pro limit and the engine's own budget (240 s) fits inside it.
  */
-export function POST() {
-  return problem(501, "not_implemented");
+export const maxDuration = 300;
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function POST(request: Request, { params }: Context) {
+  return handleProcessSheet(request, (await params).id);
 }

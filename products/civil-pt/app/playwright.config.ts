@@ -57,6 +57,9 @@ export default defineConfig({
           ALLOW_TEST_ADAPTERS: "true",
           // `next start` runs in production mode, where the console adapter must be explicit.
           WAITLIST_ADAPTER: "console",
+          // A sheet is processed after the response that queued it, as in production, so the
+          // page can be seen going from "Em fila" to "A processar" to "Pronta" (US-04.5).
+          PROCESSING_MODE: "after",
           // Only feeds the CSP connect-src check: the adapters stay `memory` (the default).
           NEXT_PUBLIC_SUPABASE_URL: "https://demo-project.supabase.co",
           // Behave like production for search engines (robots.txt, no noindex).

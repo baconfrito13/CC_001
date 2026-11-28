@@ -32,9 +32,9 @@ async function defaultDeps(): Promise<WorkspaceHandlerDeps> {
 const BODY_LIMIT = 4_000;
 
 /** SR-12 / T-14 in one place: 403 for another origin, 401 without a session. */
-async function authorize(
+export async function authorize(
   request: Request,
-  deps: WorkspaceHandlerDeps,
+  deps: Pick<WorkspaceHandlerDeps, "user">,
   options: { write: boolean },
 ): Promise<{ ok: true; user: SessionUser } | { ok: false; response: Response }> {
   if (options.write && !isSameOrigin(request.headers)) {

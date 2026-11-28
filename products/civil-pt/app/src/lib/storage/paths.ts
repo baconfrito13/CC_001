@@ -7,9 +7,10 @@ import { z } from "zod";
  */
 
 const id = z.uuid();
-const OBJECT_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|json)$/;
+const OBJECT_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|rgeo)$/;
 
-const extensionOf = { pdf: "pdf", geometry: "json" } as const;
+/** `rgeo`: the gzip-compressed geometry package of a sheet (src/lib/engine/package.ts). */
+const extensionOf = { pdf: "pdf", geometry: "rgeo" } as const;
 
 export function objectPath(input: {
   userId: string;
@@ -28,12 +29,12 @@ export function projectPrefix(userId: string, projectId: string): string {
   return `${id.parse(userId)}/${id.parse(projectId)}/`;
 }
 
-/** Throws unless `path` is exactly `<user>/<project>/<object>.<pdf|json>` with uuids. */
+/** Throws unless `path` is exactly `<user>/<project>/<object>.<pdf|rgeo>` with uuids. */
 export function assertObjectPath(path: string): void {
   if (!OBJECT_PATH.test(path) || !path.split("/").every((part) => part.length > 0)) {
     throw new RangeError("invalid object path");
   }
-  for (const part of path.replace(/\.(pdf|json)$/, "").split("/")) id.parse(part);
+  for (const part of path.replace(/\.(pdf|rgeo)$/, "").split("/")) id.parse(part);
 }
 
 /** True when the path lives under the user's own folder. */

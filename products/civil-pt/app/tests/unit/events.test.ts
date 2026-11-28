@@ -110,3 +110,80 @@ describe("event dictionary (SR-09)", () => {
     expect(memory.named("project_created")).toHaveLength(3);
   });
 });
+
+describe("processing events (US-04, US-08; PRD section 9)", () => {
+  const record = () => {
+    const memory = new MemoryEventSink();
+    const invalid: string[] = [];
+    const tracker = createTracker([memory], { onInvalid: (name) => invalid.push(name) });
+    return { memory, invalid, tracker };
+  };
+
+  it("carries the documented properties and nothing else", () => {
+    const { memory, invalid, tracker } = record();
+    tracker.track("sheet_processed", {
+      duration_ms: 480,
+      groups: 3,
+      elements: 612,
+      dominant_share_bucket: "30-40",
+    });
+    tracker.track("sheet_processing_failed", { reason: "storage_missing" });
+    tracker.track("sheet_unsupported_raster", { pages: 1, reason: "raster" });
+    tracker.track("sheet_low_style_diversity", {
+      dominant_share: 0.95,
+      dominant_share_bucket: "90-100",
+    });
+    tracker.track("quota_reached", { kind: "trial" });
+    expect(invalid).toEqual([]);
+    expect(memory.events.map((e) => e.name)).toEqual([
+      "sheet_processed",
+      "sheet_processing_failed",
+      "sheet_unsupported_raster",
+      "sheet_low_style_diversity",
+      "quota_reached",
+    ]);
+  });
+
+  it("US-04.6: the low-diversity event records the dominant share exactly (0.95)", () => {
+    const { memory, tracker } = record();
+    tracker.track("sheet_low_style_diversity", {
+      dominant_share: 0.95,
+      dominant_share_bucket: "90-100",
+    });
+    expect(memory.named("sheet_low_style_diversity")[0]?.props.dominant_share).toBe(0.95);
+  });
+
+  it("US-04.4: a failure reason is an engine code or one of the executor's own, never free text", () => {
+    const { memory, invalid, tracker } = record();
+    // reason: the point of the test is to pass values the types forbid
+    const loose = tracker.track as (name: string, props: unknown) => void;
+    loose("sheet_processing_failed", { reason: "cannot read planta-do-cliente.pdf" });
+    loose("sheet_processing_failed", { reason: "ana@empresa-exemplo.pt" });
+    loose("sheet_processing_failed", { reason: "invalid_pdf", file: "x.pdf" });
+    loose("quota_reached", { kind: "free" });
+    loose("sheet_low_style_diversity", {
+      dominant_share: 1.5,
+      dominant_share_bucket: "90-100",
+    });
+    loose("sheet_processed", {
+      duration_ms: 1,
+      groups: 1,
+      elements: 1,
+      dominant_share_bucket: "95%",
+    });
+    expect(memory.events).toEqual([]);
+    expect(invalid).toHaveLength(6);
+    for (const reason of [
+      "invalid_pdf",
+      "encrypted",
+      "too_many_elements",
+      "timeout",
+      "storage_missing",
+      "internal",
+      "stuck",
+    ]) {
+      tracker.track("sheet_processing_failed", { reason: reason as never }); // reason: loop over documented literals
+    }
+    expect(memory.events).toHaveLength(7);
+  });
+});

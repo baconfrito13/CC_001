@@ -53,6 +53,16 @@ export type RevokeResult =
   | { ok: false; reason: "not_found" };
 export type FounderResult = { granted: boolean; already: boolean };
 
+/**
+ * Why a sheet could not be reserved, for the message of US-08 criteria 5 and 6. `kind` is the
+ * origin of the lot the user got last (what `quota_reached` records); `trialUsedUp` is true when
+ * that lot is the free trial, still valid, with nothing left: "you reached the 5 trial sheets".
+ */
+export interface QuotaState {
+  kind: LotOrigin;
+  trialUsedUp: boolean;
+}
+
 export interface Ledger {
   /** Lot for a subscription period or a pass. Idempotent per `purchaseId`. */
   grantLot(input: {
@@ -88,6 +98,8 @@ export interface Ledger {
   balance(input: { userId: string; now: Date }): Promise<Balance>;
   /** Atomic: at most `slots` users ever get the founder price. */
   tryFounderPrice(input: { userId: string; slots: number }): Promise<FounderResult>;
+  /** Which "no sheets" message applies. Call it after `reserveSheet` answered `no_balance`. */
+  quotaState(input: { userId: string; now: Date }): Promise<QuotaState>;
 }
 
 export interface RateLimitResult {
@@ -170,6 +182,12 @@ export interface SheetRecord {
   status: SheetStatus;
   /** The scale changed after the quantities were computed (US-03 criterion 3). */
   needsRecalc: boolean;
+  /** Vector elements the last processing found (null until a run measured the sheet). */
+  elementCount: number | null;
+  /** Groups the last successful processing produced (0 until then). */
+  groupCount: number;
+  /** Share of the elements in the commonest style, 0 to 1 (US-04 criterion 6). */
+  dominantShare: number | null;
 }
 
 export interface DocumentRecord {
@@ -274,8 +292,111 @@ export interface Workspace {
     ratio: number;
     now: Date;
   }): Promise<SetScaleResult>;
+  /** The groups the last successful processing of a sheet produced (empty for another user). */
+  listSheetGroups(input: {
+    userId: string;
+    sheetId: string;
+  }): Promise<SheetGroupRecord[]>;
   /** Is there an account with this email? Only the sign-in limits use the answer. */
   userExists(email: string): Promise<boolean>;
+}
+
+// ---------------------------------------------------------------------------------------
+// Processing queue (slice S-04, US-04 criteria 4 and 5, US-08 criteria 5 to 7)
+// ---------------------------------------------------------------------------------------
+
+/** What the engine measured for one group (one style, one kind). Quantities in metres. */
+export interface SheetGroupRecord {
+  styleKey: string;
+  kind: "area" | "length";
+  stroke: string | null;
+  fill: string | null;
+  lineWidthPt: number | null;
+  dash: string | null;
+  elementCount: number;
+  areaM2: number | null;
+  perimeterM: number | null;
+  lengthM: number | null;
+  reviewState: "pending" | "confirmed" | "rejected";
+}
+
+export type NewSheetGroup = Omit<SheetGroupRecord, "reviewState">;
+
+export type SubmitSheetResult =
+  | {
+      ok: true;
+      status: "queued" | "processing";
+      /** The sheet was already waiting or running: nothing new was queued. */
+      alreadyQueued: boolean;
+      /** This request reserved a sheet from the balance (false when it was already paid for). */
+      charged: boolean;
+    }
+  | { ok: false; reason: "not_found" | "scale_required" | "no_balance" | "frozen" };
+
+/** A sheet an executor has taken from the queue. */
+export interface ClaimedSheet {
+  sheetId: string;
+  userId: string;
+  projectId: string;
+  documentId: string;
+  pageNo: number;
+  scaleRatio: number;
+  storagePath: string;
+}
+
+export type FinishOutcome = "ready" | "unsupported_raster" | "low_diversity" | "failed";
+
+export interface FinishInput {
+  sheetId: string;
+  outcome: FinishOutcome;
+  /** The scale the run used: if the sheet's scale changed meanwhile, the result is flagged stale. */
+  scaleRatio: number;
+  now: Date;
+  result: {
+    elementCount?: number;
+    styleCount?: number;
+    dominantShare?: number;
+    geometryPath?: string;
+    durationMs?: number;
+    /** A short code for the support team (never shown, never personal data). */
+    failureReason?: string;
+    groups?: NewSheetGroup[];
+  };
+}
+
+export type FinishResult =
+  | {
+      ok: true;
+      status: FinishOutcome;
+      /** `kept`: a sheet paid for by an earlier run stays paid when a re-run fails. */
+      ledger: "committed" | "released" | "kept";
+    }
+  | { ok: false; reason: "not_found" | "not_processing" };
+
+export interface QueueDepth {
+  queued: number;
+  processing: number;
+}
+
+/**
+ * The processing queue. Every method changes the sheet and the ledger together, atomically
+ * (one SQL transaction; one synchronous step in memory), so a crash cannot leave a sheet
+ * charged but not queued, or finished but still reserved.
+ */
+export interface ProcessingQueue {
+  /** Reserve the sheet (free when it was paid for before) and queue it. Idempotent. */
+  submit(input: {
+    userId: string;
+    sheetId: string;
+    now: Date;
+  }): Promise<SubmitSheetResult>;
+  /** Take the oldest queued sheet (`processing` from now on), or null. */
+  claimNext(input: { now: Date; perUser: number }): Promise<ClaimedSheet | null>;
+  /** Store the result and commit (ready) or release (anything else) the reservation. */
+  finish(input: FinishInput): Promise<FinishResult>;
+  /** Fail the sheets processing since before `before` and release them. Returns how many. */
+  sweepStuck(input: { before: Date; limit: number; now: Date }): Promise<number>;
+  depth(): Promise<QueueDepth>;
 }
 
 export interface DataStore {
@@ -285,6 +406,7 @@ export interface DataStore {
   readonly ledger: Ledger;
   readonly security: SecurityStore;
   readonly workspace: Workspace;
+  readonly processing: ProcessingQueue;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -387,6 +509,13 @@ export const balanceSchema = z
     }),
   );
 
+export const quotaStateSchema = z
+  .object({
+    kind: z.enum(["trial", "subscription", "pass"]),
+    trial_used_up: z.boolean(),
+  })
+  .transform((r): QuotaState => ({ kind: r.kind, trialUsedUp: r.trial_used_up }));
+
 export const founderResultSchema = z.object({
   granted: z.boolean(),
   already: z.boolean(),
@@ -459,6 +588,9 @@ const sheetJson = z.object({
   scale_source: z.enum(["detected", "manual"]).nullable(),
   status: sheetStatus,
   needs_recalc: z.boolean(),
+  element_count: z.number().int().nonnegative().nullable(),
+  dominant_share: z.number().min(0).max(1).nullable(),
+  group_count: z.number().int().nonnegative(),
 });
 
 const toSheet = (r: z.output<typeof sheetJson>): SheetRecord => ({
@@ -472,6 +604,9 @@ const toSheet = (r: z.output<typeof sheetJson>): SheetRecord => ({
   scaleSource: r.scale_source,
   status: r.status,
   needsRecalc: r.needs_recalc,
+  elementCount: r.element_count,
+  groupCount: r.group_count,
+  dominantShare: r.dominant_share,
 });
 
 export const sheetSchema = sheetJson.transform(toSheet);
@@ -593,3 +728,108 @@ export const setScaleSchema = z.union([
     .object({ ok: z.literal(false), reason: z.literal("not_found") })
     .transform((r): SetScaleResult => r),
 ]);
+
+// Processing queue (slice S-04)
+
+export const submitSheetSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      status: z.enum(["queued", "processing"]),
+      already_queued: z.boolean(),
+      charged: z.boolean(),
+    })
+    .transform(
+      (r): SubmitSheetResult => ({
+        ok: true,
+        status: r.status,
+        alreadyQueued: r.already_queued,
+        charged: r.charged,
+      }),
+    ),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.enum(["not_found", "scale_required", "no_balance", "frozen"]),
+    })
+    .transform((r): SubmitSheetResult => r),
+]);
+
+/** `null` is "nothing to do": the SQL function answers SQL null for an empty queue. */
+export const claimedSheetSchema = z
+  .object({
+    sheet_id: id,
+    user_id: id,
+    project_id: id,
+    document_id: id,
+    page_no: z.number().int().positive(),
+    scale_ratio: z.number().int().min(1).max(10_000),
+    storage_path: z.string().min(1),
+  })
+  .transform(
+    (r): ClaimedSheet => ({
+      sheetId: r.sheet_id,
+      userId: r.user_id,
+      projectId: r.project_id,
+      documentId: r.document_id,
+      pageNo: r.page_no,
+      scaleRatio: r.scale_ratio,
+      storagePath: r.storage_path,
+    }),
+  )
+  .nullable();
+
+export const finishSheetSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      status: z.enum(["ready", "unsupported_raster", "low_diversity", "failed"]),
+      ledger: z.enum(["committed", "released", "kept"]),
+    })
+    .transform((r): FinishResult => r),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.enum(["not_found", "not_processing"]),
+    })
+    .transform((r): FinishResult => r),
+]);
+
+export const sweptSchema = z.object({ swept: z.number().int().nonnegative() });
+
+export const queueDepthSchema = z.object({
+  queued: z.number().int().nonnegative(),
+  processing: z.number().int().nonnegative(),
+});
+
+export const sheetGroupsSchema = z.array(
+  z
+    .object({
+      style_key: z.string(),
+      kind: z.enum(["area", "length"]),
+      stroke: z.string().nullable(),
+      fill: z.string().nullable(),
+      line_width_pt: z.number().nullable(),
+      dash: z.string().nullable(),
+      element_count: z.number().int().nonnegative(),
+      area_m2: z.number().nullable(),
+      perimeter_m: z.number().nullable(),
+      length_m: z.number().nullable(),
+      review_state: z.enum(["pending", "confirmed", "rejected"]),
+    })
+    .transform(
+      (r): SheetGroupRecord => ({
+        styleKey: r.style_key,
+        kind: r.kind,
+        stroke: r.stroke,
+        fill: r.fill,
+        lineWidthPt: r.line_width_pt,
+        dash: r.dash,
+        elementCount: r.element_count,
+        areaM2: r.area_m2,
+        perimeterM: r.perimeter_m,
+        lengthM: r.length_m,
+        reviewState: r.review_state,
+      }),
+    ),
+);

@@ -44,4 +44,5 @@ export {
   metersPerPoint,
   parseScaleRatio,
 } from "./scale";
+export { styleKey } from "./style";
 export * from "./types";

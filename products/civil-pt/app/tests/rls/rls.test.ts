@@ -144,6 +144,14 @@ const SERVICE_FUNCTIONS = [
   "auth_attempt_failed",
   "auth_attempt_reset",
   "db_ping",
+  // slice S-04: the processing queue
+  "submit_sheet",
+  "claim_next_sheet",
+  "finish_sheet",
+  "sweep_stuck_sheets",
+  "queue_depth",
+  "list_sheet_groups",
+  "ledger_quota_state",
 ];
 
 let db: PGlite;

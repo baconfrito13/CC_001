@@ -1,7 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hmacRef } from "@/lib/core/hash";
 import { createSqlHarness, type Harness } from "../contract/harness";
-import { days, T0 } from "../contract/ledger.contract";
+import { days, minutes, T0 } from "../contract/ledger.contract";
 import { createPgDatabase, type PgTestDatabase } from "../support/pg";
 
 /**
@@ -214,6 +215,158 @@ describe("SR-02: the ledger under real concurrency", () => {
       const balance = await h.store.ledger.balance({ userId: user, now: T0 });
       expect(used).toBeLessThanOrEqual(6);
       expect(balance.available).toBe(6 - used);
+    }
+  });
+});
+
+describe("the processing queue under real concurrency (slice S-04)", () => {
+  /** `pages` uploaded sheets with a 1:100 scale, for a user with a pass of `balance` sheets. */
+  async function queueable(balance: number, pages: number) {
+    const user = await h.newUser();
+    await grant(user, balance);
+    const project = await h.store.workspace.createProject({
+      userId: user,
+      name: "Concorrência",
+      now: T0,
+    });
+    const documentId = randomUUID();
+    await h.store.workspace.registerDocument({
+      userId: user,
+      projectId: project.id,
+      documentId,
+      storagePath: `${user}/${project.id}/${documentId}.pdf`,
+      fileName: "planta.pdf",
+      sizeBytes: 1_000,
+      now: T0,
+    });
+    const done = await h.store.workspace.finalizeDocument({
+      userId: user,
+      documentId,
+      pageCount: pages,
+      sheets: Array.from({ length: pages }, (_, i) => ({
+        pageNo: i + 1,
+        widthPt: 1683.78,
+        heightPt: 1190.55,
+        scaleRatio: 100,
+        scaleSource: "detected" as const,
+      })),
+      now: T0,
+    });
+    if (!done.ok) throw new Error("finalize failed");
+    return { user, sheets: done.document.sheets };
+  }
+
+  it("T-06: 25 parallel requests for one sheet with a balance of one queue it once and charge once", async () => {
+    const { user, sheets } = await queueable(1, 1);
+    const sheetId = sheets[0]?.id ?? "";
+    const results = await Promise.all(
+      Array.from({ length: 25 }, () =>
+        h.store.processing.submit({ userId: user, sheetId, now: T0 }),
+      ),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(results.filter((r) => r.ok && r.charged)).toHaveLength(1);
+    expect(results.filter((r) => r.ok && !r.alreadyQueued)).toHaveLength(1);
+    expect((await h.store.ledger.balance({ userId: user, now: T0 })).available).toBe(0);
+    expect(
+      await count(
+        "select count(*) as n from public.sheets where id = $1 and status = 'queued'",
+        [sheetId],
+      ),
+    ).toBe(1);
+  });
+
+  it("SR-02: 30 sheets submitted at once with a balance of 4 queue exactly 4", async () => {
+    const { user, sheets } = await queueable(4, 30);
+    const results = await Promise.all(
+      sheets.map((sheet) =>
+        h.store.processing.submit({ userId: user, sheetId: sheet.id, now: T0 }),
+      ),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(4);
+    expect(results.filter((r) => !r.ok && r.reason === "no_balance")).toHaveLength(26);
+    expect(
+      await count(
+        "select count(*) as n from public.sheets where user_id = $1 and status = 'queued'",
+        [user],
+      ),
+    ).toBe(4);
+    expect((await h.store.ledger.balance({ userId: user, now: T0 })).available).toBe(0);
+  });
+
+  it("SKIP LOCKED: 24 executors claiming at once take each queued sheet exactly once", async () => {
+    const { user, sheets } = await queueable(20, 12);
+    for (const [i, sheet] of sheets.entries()) {
+      await h.store.processing.submit({
+        userId: user,
+        sheetId: sheet.id,
+        now: minutes(i),
+      });
+    }
+    // Waves of 24 executors at once, until the queue (which other scenarios of this database
+    // also used) is empty: nothing may be taken twice, and every sheet of ours is taken.
+    const claimed: string[] = [];
+    for (let wave = 0; wave < 10; wave += 1) {
+      const claims = await Promise.all(
+        Array.from({ length: 24 }, () =>
+          h.store.processing.claimNext({ now: minutes(30), perUser: 99 }),
+        ),
+      );
+      const taken = claims.flatMap((claim) => (claim ? [claim.sheetId] : []));
+      if (taken.length === 0) break;
+      claimed.push(...taken);
+    }
+    expect(new Set(claimed).size).toBe(claimed.length);
+    for (const sheet of sheets) expect(claimed).toContain(sheet.id);
+    expect(
+      await count(
+        "select count(*) as n from public.sheets where user_id = $1 and status = 'processing'",
+        [user],
+      ),
+    ).toBe(12);
+  });
+
+  it("a run finishing while the sweep fails the same sheet: one of them wins and the ledger agrees", async () => {
+    for (let round = 0; round < 8; round += 1) {
+      const { user, sheets } = await queueable(1, 1);
+      const sheetId = sheets[0]?.id ?? "";
+      await h.store.processing.submit({ userId: user, sheetId, now: T0 });
+      await h.store.processing.claimNext({ now: minutes(1), perUser: 99 });
+      const [finish, swept] = await Promise.all([
+        h.store.processing.finish({
+          sheetId,
+          outcome: "ready",
+          scaleRatio: 100,
+          now: minutes(10),
+          result: { elementCount: 1 },
+        }),
+        h.store.processing.sweepStuck({
+          before: minutes(5),
+          limit: 1_000,
+          now: minutes(10),
+        }),
+      ]);
+      const row = (
+        await database.pool.query<{ status: string; state: string | null }>(
+          `select s.status, r.state from public.sheets s
+             left join public.sheet_reservations r on r.sheet_id = s.id
+            where s.id = $1`,
+          [sheetId],
+        )
+      ).rows[0];
+      const available = (await h.store.ledger.balance({ userId: user, now: minutes(11) }))
+        .available;
+      if (finish.ok) {
+        // The run won: charged and ready, and the sweep found nothing of this sheet to fail.
+        expect(row).toMatchObject({ status: "ready", state: "committed" });
+        expect(available).toBe(0);
+      } else {
+        // The sweep won: failed and given back, and the late run was told so.
+        expect(finish).toEqual({ ok: false, reason: "not_processing" });
+        expect(swept).toBeGreaterThanOrEqual(1);
+        expect(row).toMatchObject({ status: "failed", state: "released" });
+        expect(available).toBe(1);
+      }
     }
   });
 });

@@ -79,6 +79,8 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
 | `PUT/GET /api/dev/storage/<bucket>/<path>?exp&sig&op` | stands in for Supabase Storage: the signed URLs of the memory adapter point here |
 | `GET /api/dev/state[?object=<bucket>/<path>]` | object counts and the recent server events, or whether one object exists |
 | `POST /api/dev/state` `{projectId, backdateUploadsSeconds}` | makes the unfinished uploads of ONE project look older (the e2e cannot wait 10 minutes) |
+| `GET /api/dev/state?balance=<email>` | the sheets that account can still use (the e2e proves "the balance did not move") |
+| `POST /api/dev/processing` `{sheetId, action}` | `hold`: stop that sheet's run after it is claimed (so a test can look at "A processar"); `fail`: make its next run fail with an internal error; `release`: let it go on |
 
 ## Sign-in, projects and uploads (slice S-03)
 
@@ -97,6 +99,26 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
 - **Scale** (`src/lib/scale`): `detectScale` reads "ESC. 1/100" and friends; two different scales on a page means
   "not detected" (the person chooses). `PUT /api/sheets/:id/scale` stores a value from 1:1 to 1:10000.
 
+## Processing a sheet (slice S-04)
+
+- **Asking** (`POST /api/sheets/:id/process`, `src/lib/processing`): one atomic step reserves the sheet from the
+  balance (oldest-expiring lot first) and queues it (`submit_sheet`). A sheet already queued or running is not queued
+  or charged again; one that was processed before is queued again **for free** (this is also how a changed scale is
+  recalculated). No balance: `402 no_balance` with `kind` and `trial_used_up`, `quota_reached` is recorded. Other
+  answers: 409 `scale_required`, 403 `account_frozen`, 429, 404 for a sheet that is not the caller's.
+- **Running** (`executor.ts`): `PROCESSING_MODE=after` runs the executor in `after()` once the response is sent (the
+  route has `maxDuration = 300`); `inline` (the default, for development) waits for it inside the request. The
+  executor takes sheets with `claim_next_sheet` (`FOR UPDATE SKIP LOCKED`, two at a time per process, three per user),
+  reads the PDF from storage, measures the page with the engine and settles the ledger together with the result
+  (`finish_sheet`): ready is charged and keeps its groups and its geometry package (`geometry` bucket,
+  `<user>/<project>/<sheet>.rgeo`); raster, blank, one dominant style and any failure are refused **without charge**,
+  with the cause in an event (never in a message). A re-run that fails on a sheet already paid for keeps it paid.
+- **Cron** (`GET /api/cron/maintenance`, every minute): also fails sheets stuck in `processing` for more than 5 minutes
+  (giving them back) and starts the executor when sheets are waiting, so a lost `after()` never strands a sheet.
+  `POST /api/internal/process-queue` (Bearer `CRON_SECRET`) runs the executor once.
+- **Status** (`GET /api/projects/:id/sheets`): the page polls it every 3 seconds while a sheet is queued or running
+  and shows "Em fila", "A processar", "Pronta"; closing the tab changes nothing because the state lives on the server.
+
 ## Database (`supabase/`)
 
 `migrations/` holds the schema: 20 tables, RLS on every one, column-level grants, the sheet
@@ -114,7 +136,7 @@ Apply with `supabase db push --linked` (migrations first, then the app).
 | `src/content/legal/` | Legal documents rendered from `{{placeholders}}` at build time |
 | `src/app/tokens.css` | Brand tokens, generated: never edit by hand |
 | `src/lib/{core,data,db,storage,email,supabase}` | Foundation: problem+json, structured logger, the data contract (memory and SQL), storage and email adapters |
-| `src/lib/{auth,documents,scale,events.ts}`, `src/emails` | Sign-in, projects/uploads/sheets, scale detection, the server event dictionary, the sign-in email |
+| `src/lib/{auth,documents,scale,processing,events.ts}`, `src/emails` | Sign-in, projects/uploads/sheets, scale detection, the processing queue and executor, the server event dictionary, the sign-in email |
 | `src/content/app/{auth,projects}.ts` | Copy of the signed-in area (typed `Record<Locale, …>`; a test compares the keys) |
 | `src/components/{app-shell,auth,projects}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale) |
 | `src/lib/env.ts`, `src/instrumentation.ts` | Every variable validated with zod; production boot guard |

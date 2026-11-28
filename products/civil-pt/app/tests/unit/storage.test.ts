@@ -31,7 +31,7 @@ describe("object paths (SR-01, SR-04)", () => {
         objectId: OBJECT,
         kind: "geometry",
       }),
-    ).toBe(`${USER}/${PROJECT}/${OBJECT}.json`);
+    ).toBe(`${USER}/${PROJECT}/${OBJECT}.rgeo`);
     expect(projectPrefix(USER, PROJECT)).toBe(`${USER}/${PROJECT}/`);
   });
 

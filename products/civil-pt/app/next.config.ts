@@ -40,6 +40,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // The address the PRD gives for the prices (US-08 criterion 5: "link to /pt/precos"); the
+  // page itself is `pricing`. Temporary: slice S-07 may give Portuguese its own route.
+  async redirects() {
+    return [
+      {
+        source: "/:locale(en|pt)/precos",
+        destination: "/:locale/pricing",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

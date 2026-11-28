@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { logger } from "@/lib/core/logger";
+import { ENGINE_ERROR_CODES } from "@/lib/engine/errors";
 
 /**
  * Product events emitted by the server (docs/02-product.md section 9).
@@ -14,6 +15,37 @@ import { logger } from "@/lib/core/logger";
 const locale = z.enum(["en", "pt"]);
 /** A file extension, lower case, at most 10 letters or digits ("pdf", "dwg", ""). */
 const extension = z.string().regex(/^[a-z0-9]{0,10}$/);
+/** Share of the elements in the commonest style, in steps of ten points. */
+export const SHARE_BUCKETS = [
+  "0-10",
+  "10-20",
+  "20-30",
+  "30-40",
+  "40-50",
+  "50-60",
+  "60-70",
+  "70-80",
+  "80-90",
+  "90-100",
+] as const;
+const shareBucket = z.enum(SHARE_BUCKETS);
+
+/** The bucket of a share between 0 and 1 (100 % falls in the last one). */
+export function shareBucketOf(share: number): (typeof SHARE_BUCKETS)[number] {
+  const index = Math.min(Math.max(Math.floor(share * 10), 0), SHARE_BUCKETS.length - 1);
+  return SHARE_BUCKETS[index] ?? "90-100";
+}
+/**
+ * Why processing failed: an engine code, or one of the executor's own. Never free text: a
+ * message could quote the file.
+ */
+export const PROCESSING_FAILURES = [
+  ...ENGINE_ERROR_CODES,
+  "storage_missing",
+  "internal",
+  "stuck",
+] as const;
+export type ProcessingFailure = (typeof PROCESSING_FAILURES)[number];
 
 export const EVENT_DICTIONARY = {
   signup_started: z.strictObject({ locale }),
@@ -32,6 +64,24 @@ export const EVENT_DICTIONARY = {
     source: z.enum(["detected", "manual"]),
     ratio: z.number().int().min(1).max(10_000),
   }),
+  // Processing (slice S-04, PRD section 9)
+  sheet_processed: z.strictObject({
+    duration_ms: z.number().int().nonnegative(),
+    groups: z.number().int().nonnegative(),
+    elements: z.number().int().nonnegative(),
+    dominant_share_bucket: shareBucket,
+  }),
+  sheet_processing_failed: z.strictObject({ reason: z.enum(PROCESSING_FAILURES) }),
+  sheet_unsupported_raster: z.strictObject({
+    pages: z.literal(1),
+    // `no_geometry`: a blank or text-only page, refused with the same message (build doc 5.5).
+    reason: z.enum(["raster", "no_geometry"]),
+  }),
+  sheet_low_style_diversity: z.strictObject({
+    dominant_share: z.number().min(0).max(1),
+    dominant_share_bucket: shareBucket,
+  }),
+  quota_reached: z.strictObject({ kind: z.enum(["trial", "subscription", "pass"]) }),
 } as const;
 
 export type EventName = keyof typeof EVENT_DICTIONARY;

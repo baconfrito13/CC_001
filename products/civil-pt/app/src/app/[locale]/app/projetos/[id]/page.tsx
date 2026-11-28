@@ -59,6 +59,7 @@ export default async function ProjectPage({ params }: PageProps) {
         startNotice={view.interrupted ? "interrupted" : null}
         copy={copy}
         intl={localeMeta[locale].intl}
+        pricingHref={localizedPath(locale, locale === "pt" ? "/precos" : "/pricing")}
       />
     </div>
   );

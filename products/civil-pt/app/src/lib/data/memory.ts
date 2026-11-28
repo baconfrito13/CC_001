@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { trialEmailHash } from "@/lib/core/email";
+import { MemoryProcessing } from "./memory-processing";
 import { MemoryUserDirectory, MemoryWorkspace } from "./memory-workspace";
 import {
   ATTEMPT_LOCK_SECONDS,
@@ -14,6 +15,7 @@ import {
   type Ledger,
   type LotOrigin,
   type PaidLotOrigin,
+  type QuotaState,
   type RateLimitResult,
   type ReleaseReason,
   type ReleaseResult,
@@ -59,7 +61,7 @@ interface AttemptRow {
   lockedUntil: Date | null;
 }
 
-class MemoryLedger implements Ledger {
+export class MemoryLedger implements Ledger {
   private readonly lots = new Map<string, Lot>();
   private readonly reservations = new Map<string, Reservation>();
   private readonly trialHashes = new Set<string>();
@@ -162,6 +164,15 @@ class MemoryLedger implements Ledger {
     sheetId: string;
     now: Date;
   }): Promise<ReserveResult> {
+    return this.reserveNow(input);
+  }
+
+  /**
+   * The synchronous bodies of reserve, commit and release. The processing queue calls them
+   * inside its own steps: an `await` between "reserve" and "queue" would let another request
+   * in, which the SQL transaction (submit_sheet, finish_sheet) does not allow either.
+   */
+  reserveNow(input: { userId: string; sheetId: string; now: Date }): ReserveResult {
     const user = this.world.users.get(input.userId);
     if (!user) return { ok: false, reason: "not_found" };
     if (this.world.sheets.get(input.sheetId)?.userId !== input.userId) {
@@ -186,6 +197,10 @@ class MemoryLedger implements Ledger {
   }
 
   async commitSheet(input: { sheetId: string; now: Date }): Promise<CommitResult> {
+    return this.commitNow(input);
+  }
+
+  commitNow(input: { sheetId: string; now: Date }): CommitResult {
     const reservation = this.reservations.get(input.sheetId);
     if (reservation?.state === "reserved") {
       reservation.state = "committed";
@@ -200,6 +215,14 @@ class MemoryLedger implements Ledger {
     reason: ReleaseReason;
     now: Date;
   }): Promise<ReleaseResult> {
+    return this.releaseNow(input);
+  }
+
+  releaseNow(input: {
+    sheetId: string;
+    reason: ReleaseReason;
+    now: Date;
+  }): ReleaseResult {
     if (!["failed", "raster", "low_diversity", "returned"].includes(input.reason)) {
       throw new RangeError("invalid_release_reason");
     }
@@ -245,6 +268,25 @@ class MemoryLedger implements Ledger {
         expiresAt: lot.expiresAt,
       })),
     };
+  }
+
+  async quotaState(input: { userId: string; now: Date }): Promise<QuotaState> {
+    const latest = [...this.lots.values()]
+      .filter((lot) => lot.userId === input.userId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq)[0];
+    if (!latest) return { kind: "trial", trialUsedUp: false };
+    return {
+      kind: latest.origin,
+      trialUsedUp:
+        latest.origin === "trial" &&
+        latest.revokedAt === null &&
+        latest.expiresAt > input.now,
+    };
+  }
+
+  /** The state of a sheet's reservation, if it ever had one. */
+  reservationState(sheetId: string): "reserved" | "committed" | "released" | undefined {
+    return this.reservations.get(sheetId)?.state;
   }
 
   async tryFounderPrice(input: {
@@ -334,6 +376,7 @@ export class MemoryDataStore implements DataStore {
   readonly security: MemorySecurity = new MemorySecurity();
   readonly directory = new MemoryUserDirectory();
   readonly workspace: MemoryWorkspace = new MemoryWorkspace(this.directory);
+  readonly processing: MemoryProcessing;
   private readonly users = new Map<string, { frozen: boolean }>();
   /** Sheets registered only for the ledger tests (no project or document behind them). */
   private readonly registeredSheets = new Map<string, { userId: string }>();
@@ -348,6 +391,7 @@ export class MemoryDataStore implements DataStore {
         },
       },
     });
+    this.processing = new MemoryProcessing(this.workspace, this.ledger);
   }
 
   async ping(): Promise<void> {}

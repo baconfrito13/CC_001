@@ -13,6 +13,11 @@ export interface PublicSheet {
   scaleSource: "detected" | "manual" | null;
   status: SheetRecord["status"];
   needsRecalc: boolean;
+  /** What the last processing found; null/0 until a run measured the sheet. */
+  elementCount: number | null;
+  groupCount: number;
+  /** Share of the elements in the commonest style (0 to 1): the low-diversity message. */
+  dominantShare: number | null;
 }
 
 export interface PublicDocument {
@@ -34,6 +39,9 @@ export const toPublicSheet = (sheet: SheetRecord): PublicSheet => ({
   scaleSource: sheet.scaleSource,
   status: sheet.status,
   needsRecalc: sheet.needsRecalc,
+  elementCount: sheet.elementCount,
+  groupCount: sheet.groupCount,
+  dominantShare: sheet.dominantShare,
 });
 
 export const toPublicDocument = (document: DocumentRecord): PublicDocument => ({

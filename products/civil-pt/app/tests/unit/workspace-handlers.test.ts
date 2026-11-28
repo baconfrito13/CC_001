@@ -18,6 +18,7 @@ import {
   MINUTE,
   sheetSet,
 } from "../support/documents-world";
+import { type ProcessingWorld, processingWorld } from "../support/processing-world";
 
 const HOST = "rastoplan.test";
 const ORIGIN = `https://${HOST}`;
@@ -548,18 +549,19 @@ describe("PUT /api/sheets/:id/scale", () => {
 describe("GET /api/cron/maintenance (T-16)", () => {
   const secret = "cron-secret-0123456789abcdef0123456789";
   const run = (
-    w: DocumentsWorld,
+    w: ProcessingWorld,
     headers: Record<string, string>,
     configured: string | null = secret,
   ) =>
     handleMaintenance(new Request(`${ORIGIN}/api/cron/maintenance`, { headers }), {
       documents: async () => w.service,
+      processing: async () => ({ service: w.processing, executor: w.executor }),
       secret: () => configured ?? undefined,
       log: createLogger(() => {}),
     });
 
   it("answers 401 without the secret, with a wrong one, and when none is configured (then even the right header is refused)", async () => {
-    const w = documentsWorld();
+    const w = processingWorld();
     expect((await run(w, {})).status).toBe(401);
     expect((await run(w, { authorization: "Bearer wrong" })).status).toBe(401);
     expect((await run(w, { authorization: secret })).status).toBe(401);
@@ -570,21 +572,35 @@ describe("GET /api/cron/maintenance (T-16)", () => {
   });
 
   it("US-02.4: with the secret it removes dead uploads older than 10 minutes and reports how many", async () => {
-    const { w, user, projectId } = await setup();
+    const w = processingWorld();
+    const user = w.newUser();
+    const created = await w.service.createProject({ userId: user, name: "Rede" });
+    if (!created.ok) throw new Error("project not created");
+    const projectId = created.project.id;
     const dead = await w.upload(user, projectId, {
       fileName: "meio.pdf",
       bytes: sheetSet([null]).slice(0, 90),
     });
     if (!dead.registered.ok) throw new Error("not registered");
     const first = await run(w, { authorization: `Bearer ${secret}` });
-    expect(await first.json()).toEqual({ reapedUploads: 0 });
+    expect(await first.json()).toEqual({
+      reapedUploads: 0,
+      sweptSheets: 0,
+      processedSheets: 0,
+    });
     w.advance(11 * MINUTE);
     const second = await run(w, { authorization: `Bearer ${secret}` });
     expect(second.status).toBe(200);
-    expect(await second.json()).toEqual({ reapedUploads: 1 });
+    expect(await second.json()).toEqual({
+      reapedUploads: 1,
+      sweptSheets: 0,
+      processedSheets: 0,
+    });
     expect(w.storage.has("uploads", dead.path ?? "")).toBe(false);
     expect(await (await run(w, { authorization: `Bearer ${secret}` })).json()).toEqual({
       reapedUploads: 0,
+      sweptSheets: 0,
+      processedSheets: 0,
     });
   });
 });

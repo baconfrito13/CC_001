@@ -17,6 +17,8 @@ export type ProblemCode =
   | "unsupported_media_type"
   | "rate_limited"
   | "no_balance"
+  | "account_frozen"
+  | "scale_required"
   | "invalid_email"
   | "invalid_code"
   | "too_many_attempts"

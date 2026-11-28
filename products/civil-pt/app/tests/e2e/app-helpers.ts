@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
 import { Content, MM, PdfBuilder } from "../../fixtures/pdf-builder";
+import { poorStyleSheet38k, rasterOnly } from "../../fixtures/sheets";
 import { authCopy } from "../../src/content/app/auth";
 import { projectsCopy } from "../../src/content/app/projects";
 
@@ -122,6 +124,42 @@ export function pdf(pages: (string | null)[], paddingBytes = 0): Buffer {
   return Buffer.from(builder.build());
 }
 
+/**
+ * A drawing the engine can measure: `pages` sheets at 1:100, each with a 12.4 x 8.25 m room (red),
+ * a 40 m wall line (blue) and a round column (green), and the scale in the title block. Three
+ * pens, so no style dominates (US-04.6), and 3 elements and 3 groups per sheet.
+ */
+export function plan(pages = 1): Buffer {
+  const builder = new PdfBuilder();
+  const font = builder.addFont();
+  const metres = (m: number) => ((m * 1000) / 100) * MM;
+  for (let i = 0; i < pages; i += 1) {
+    const content = new Content();
+    content.strokeRgb(1, 0, 0).lineWidth(0.35);
+    content.rect(30 * MM, 40 * MM, metres(12.4), metres(8.25)).stroke();
+    content.strokeRgb(0, 0, 1).lineWidth(0.5);
+    content
+      .polyline([
+        [30 * MM, 200 * MM],
+        [30 * MM + metres(20), 200 * MM],
+        [30 * MM + metres(20), 200 * MM + metres(5)],
+        [30 * MM + metres(5), 200 * MM + metres(5)],
+      ])
+      .stroke();
+    content.strokeRgb(0, 0.5, 0).lineWidth(0.35);
+    content.circle(300 * MM, 150 * MM, metres(1.5)).stroke();
+    content.text(30 * MM, 20 * MM, 12, `PLANTA ${i + 1}   ESC. 1/100`);
+    builder.addPage(A3, content, { fonts: { F1: font } });
+  }
+  return Buffer.from(builder.build());
+}
+
+/** One vector sheet whose elements all share one pen except one in twenty (95 %: US-04.6). */
+export const dominantStylePlan = (): Buffer => Buffer.from(poorStyleSheet38k());
+
+/** A scan: one image and no vectors (US-04.2). */
+export const scannedPlan = (): Buffer => Buffer.from(rasterOnly());
+
 export const MB = 1024 * 1024;
 
 export const fileOf = (name: string, buffer: Buffer) => ({
@@ -174,4 +212,46 @@ export function recordRequests(page: Page) {
     );
   });
   return { all: () => Promise.all(done) };
+}
+
+// ---- Processing (slice S-04) ---------------------------------------------------------------
+
+/** The state of every sheet of a project, as the page polls it. */
+export async function sheetStates(page: Page, projectId: string) {
+  const response = await page.request.get(`/api/projects/${projectId}/sheets`);
+  expect(response.status()).toBe(200);
+  const { sheets } = (await response.json()) as {
+    sheets: { id: string; pageNo: number; status: string }[];
+  };
+  return sheets;
+}
+
+/** Hold the sheet after it is claimed, make it fail, or let it go on (test mode only). */
+export async function controlSheet(
+  page: Page,
+  sheetId: string,
+  action: "hold" | "fail" | "release",
+) {
+  const response = await page.request.post("/api/dev/processing", {
+    data: { sheetId, action },
+  });
+  expect(response.status()).toBe(200);
+}
+
+/** Sheets the account can still use, by email (test mode only). */
+export async function balanceOf(page: Page, email: string): Promise<number> {
+  const response = await page.request.get(
+    `/api/dev/state?balance=${encodeURIComponent(email)}`,
+  );
+  expect(response.status(), `balance of ${email}`).toBe(200);
+  return ((await response.json()) as { available: number }).available;
+}
+
+/** Serious or critical accessibility violations (WCAG 2.2 AA and best practice) on the page now. */
+export async function seriousViolations(page: Page) {
+  const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+  const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+  return violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(" ")) }));
 }

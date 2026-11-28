@@ -8,6 +8,7 @@ import {
   NO_COLOUR,
   round2,
   StyleTable,
+  styleKey,
   UNKNOWN_COLOUR,
 } from "@/lib/engine/style";
 import { EMPTY_STATS, sheetFrom, square, style } from "./support";
@@ -75,6 +76,26 @@ describe("engine/style", () => {
       dash: [],
       dashPhase: 0,
     });
+  });
+});
+
+describe("engine/style: styleKey", () => {
+  it("engine: gives equal styles one key and different styles different keys, in the interning format", () => {
+    const table = new StyleTable();
+    table.intern("#ff0000", null, 0.35, [], 0);
+    table.intern("#ff0000", null, 0.5, [], 0);
+    table.intern("#ff0000", null, 0.35, [3, 1], 2);
+    table.intern(null, "#ffff00", 5, [3, 1], 2);
+    table.intern("#ff0000", "#ffff00", 0.35, [], 0);
+    const keys = table.list.map(styleKey);
+    expect(new Set(keys).size).toBe(table.list.length);
+    expect(keys[0]).toBe("#ff0000|-|0.35|@0");
+    expect(keys[2]).toBe("#ff0000|-|0.35|3,1@2");
+    expect(keys[3]).toBe("-|#ffff00|0|@0");
+    // A style interned again is the same style and the same key.
+    const again = new StyleTable();
+    again.intern("#ff0000", null, 0.3501, [], 0);
+    expect(styleKey(again.list[0] as (typeof again.list)[number])).toBe(keys[0]);
   });
 });
 

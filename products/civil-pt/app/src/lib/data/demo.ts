@@ -15,7 +15,7 @@ const DEMO_SHEET_HEIGHT_PT = 1190.55;
 
 /**
  * Load the demo accounts, their projects, documents, sheets and lots into a memory store, the
- * same state `supabase/seed.sql` gives a Supabase project. Groups join in with slice S-04.
+ * same state `supabase/seed.sql` gives a Supabase project.
  * The demo documents have no file behind them (storage starts empty), so their sheets can be
  * listed and given a scale but not rendered.
  */
@@ -82,8 +82,32 @@ export async function loadDemoData(
       scaleSource: sheet.scaleRatio === null ? null : "detected",
       status: sheet.status,
       needsRecalc: false,
+      elementCount: sheet.elementCount,
+      styleCount: sheet.styleCount,
+      dominantShare: sheet.dominantShare,
       createdAt: ago(1),
+      ...(sheet.status === "ready" ? { processedAt: ago(1) } : {}),
     });
+  }
+  for (const sheet of fixtures.sheets) {
+    const groups = fixtures.groups.filter((group) => group.sheetId === sheet.id);
+    if (groups.length === 0) continue;
+    store.workspace.seedGroups(
+      sheet.id,
+      groups.map((group) => ({
+        styleKey: group.styleKey,
+        kind: group.kind,
+        stroke: group.stroke,
+        fill: group.fill,
+        lineWidthPt: group.lineWidthPt,
+        dash: null,
+        elementCount: group.elementCount,
+        areaM2: group.areaM2,
+        perimeterM: group.perimeterM,
+        lengthM: group.lengthM,
+        reviewState: group.reviewState,
+      })),
+    );
   }
   for (const reservation of fixtures.reservations) {
     const reserved = await store.ledger.reserveSheet({

@@ -81,3 +81,12 @@ export class StyleTable {
     return id;
   }
 }
+
+/**
+ * A stable text key for a style: what the database stores in `sheet_groups.style_key`, so a
+ * group can be recognised across runs of the same sheet. Same format as the interning key above,
+ * computed from an already normalised descriptor.
+ */
+export function styleKey(style: StyleDescriptor): string {
+  return `${style.stroke ?? "-"}|${style.fill ?? "-"}|${style.widthPt}|${style.dash.join(",")}@${style.dashPhase}`;
+}

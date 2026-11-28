@@ -2,9 +2,16 @@ import type { Locale } from "@/config/site";
 
 /**
  * Copy of the project list, the project page, the upload and the scale of a sheet (US-02,
- * US-03). The quoted PRD strings are exact in pt: «Só são aceites ficheiros PDF até 50 MB e 40
- * páginas.», «O carregamento foi interrompido. Tente de novo.», «Escala não detetada. Escolha a
- * escala para continuar.». `Record<Locale, ProjectsCopy>` makes a missing key a type error.
+ * US-03) and of the processing of a sheet (US-04, US-08). The quoted PRD strings are exact in pt:
+ * «Só são aceites ficheiros PDF até 50 MB e 40 páginas.», «O carregamento foi interrompido. Tente
+ * de novo.», «Escala não detetada. Escolha a escala para continuar.», «Esta folha é uma imagem e
+ * não tem geometria vetorial. O MVP mede apenas PDF vetorial exportado de CAD.», «Não foi possível
+ * processar esta folha. Tente de novo; não foi descontada nenhuma folha.», «Esta folha tem um
+ * grupo dominante (95 % dos elementos): os estilos não a separam em itens medíveis.», «Não tem
+ * folhas disponíveis. Compre um Passe ou escolha um plano para continuar.», «Atingiu as 5 folhas
+ * da avaliação. Escolha um Passe ou um plano para continuar.» e «A conta está suspensa por uma
+ * disputa de pagamento. Contacte o apoio.». `Record<Locale, ProjectsCopy>` makes a missing key a
+ * type error.
  */
 export interface ProjectsCopy {
   list: {
@@ -69,8 +76,17 @@ export interface ProjectsCopy {
   };
   process: {
     button: string;
+    /** The button on a sheet that was processed before: free (US-08 criterion 7). */
+    again: string;
+    againHint: string;
     needsScale: string;
-    unavailable: string;
+    sending: string;
+    /** "3 groups · 612 elements" under a processed sheet. */
+    groups: string;
+    groupsOne: string;
+    elements: string;
+    elementsOne: string;
+    recalcHint: string;
     status: {
       uploaded: string;
       queued: string;
@@ -79,6 +95,22 @@ export interface ProjectsCopy {
       failed: string;
       unsupported_raster: string;
       low_diversity: string;
+    };
+    /** What a sheet that was not measured tells the person, and why nothing was charged. */
+    outcome: {
+      raster: string;
+      lowDiversity: string;
+      failed: string;
+    };
+    /** Answers to a request that was refused. */
+    refused: {
+      noBalance: string;
+      trialUsedUp: string;
+      frozen: string;
+      rateLimited: string;
+      scaleRequired: string;
+      error: string;
+      pricing: string;
     };
   };
   remove: {
@@ -156,16 +188,44 @@ const pt: ProjectsCopy = {
   },
   process: {
     button: "Processar",
+    again: "Processar de novo",
+    againHint: "Voltar a processar não gasta mais folhas.",
     needsScale: "Escolha a escala para poder processar.",
-    unavailable: "O processamento ainda não está disponível nesta versão.",
+    sending: "A enviar…",
+    groups: "{n} grupos",
+    groupsOne: "1 grupo",
+    elements: "{n} elementos",
+    elementsOne: "1 elemento",
+    recalcHint:
+      "A escala mudou: processe de novo para recalcular as quantidades. Não gasta folhas.",
     status: {
       uploaded: "Carregada",
       queued: "Em fila",
       processing: "A processar",
-      ready: "Processada",
+      ready: "Pronta",
       failed: "Falhou",
       unsupported_raster: "Sem vetores",
       low_diversity: "Pouca diversidade de estilos",
+    },
+    outcome: {
+      raster:
+        "Esta folha é uma imagem e não tem geometria vetorial. O MVP mede apenas PDF vetorial exportado de CAD.",
+      lowDiversity:
+        "Esta folha tem um grupo dominante ({percent} % dos elementos): os estilos não a separam em itens medíveis.",
+      failed:
+        "Não foi possível processar esta folha. Tente de novo; não foi descontada nenhuma folha.",
+    },
+    refused: {
+      noBalance:
+        "Não tem folhas disponíveis. Compre um Passe ou escolha um plano para continuar.",
+      trialUsedUp:
+        "Atingiu as {n} folhas da avaliação. Escolha um Passe ou um plano para continuar.",
+      frozen: "A conta está suspensa por uma disputa de pagamento. Contacte o apoio.",
+      rateLimited:
+        "Demasiados pedidos de processamento numa hora. Tente de novo mais tarde.",
+      scaleRequired: "Escolha a escala para poder processar.",
+      error: "Não foi possível pedir o processamento. Tente de novo.",
+      pricing: "Ver Passes e planos",
     },
   },
   remove: {
@@ -243,16 +303,41 @@ const en: ProjectsCopy = {
   },
   process: {
     button: "Process",
+    again: "Process again",
+    againHint: "Processing again does not use more sheets.",
     needsScale: "Choose the scale to be able to process.",
-    unavailable: "Processing is not available in this version yet.",
+    sending: "Sending…",
+    groups: "{n} groups",
+    groupsOne: "1 group",
+    elements: "{n} elements",
+    elementsOne: "1 element",
+    recalcHint:
+      "The scale changed: process again to recalculate the quantities. It does not use sheets.",
     status: {
       uploaded: "Uploaded",
       queued: "Queued",
       processing: "Processing",
-      ready: "Processed",
+      ready: "Ready",
       failed: "Failed",
       unsupported_raster: "No vectors",
       low_diversity: "Low style diversity",
+    },
+    outcome: {
+      raster:
+        "This sheet is an image and has no vector geometry. The MVP only measures vector PDFs exported from CAD.",
+      lowDiversity:
+        "This sheet has a dominant group ({percent}% of the elements): its styles do not separate it into measurable items.",
+      failed: "We could not process this sheet. Try again; no sheet was deducted.",
+    },
+    refused: {
+      noBalance: "You have no sheets available. Buy a Pass or choose a plan to continue.",
+      trialUsedUp:
+        "You have used the {n} sheets of the trial. Choose a Pass or a plan to continue.",
+      frozen: "The account is suspended because of a payment dispute. Contact support.",
+      rateLimited: "Too many processing requests in an hour. Try again later.",
+      scaleRequired: "Choose the scale to be able to process.",
+      error: "Could not request the processing. Please try again.",
+      pricing: "See Passes and plans",
     },
   },
   remove: {

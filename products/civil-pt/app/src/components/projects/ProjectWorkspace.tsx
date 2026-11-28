@@ -6,6 +6,7 @@ import type { ProjectsCopy } from "@/content/app/projects";
 import type { PublicDocument, PublicSheet } from "@/lib/documents/dto";
 import { fill } from "@/lib/format";
 import { SheetCard, type ThumbnailState } from "./SheetCard";
+import { applyProgress, isActive, parseSheetList } from "./sheet-state";
 import { browserTransport, runUpload, type UploadOutcome } from "./upload";
 
 type UploadState =
@@ -22,11 +23,13 @@ function DocumentSection({
   document,
   copy,
   intl,
+  pricingHref,
   onSheetChange,
 }: {
   document: PublicDocument;
   copy: ProjectsCopy;
   intl: string;
+  pricingHref: string;
   onSheetChange: (sheet: PublicSheet) => void;
 }) {
   const [thumbnails, setThumbnails] = useState<Record<number, ThumbnailState>>({});
@@ -68,6 +71,8 @@ function DocumentSection({
             fileName={document.fileName}
             thumbnail={thumbnails[sheet.pageNo]}
             copy={copy}
+            intl={intl}
+            pricingHref={pricingHref}
             onSheetChange={onSheetChange}
           />
         ))}
@@ -76,10 +81,15 @@ function DocumentSection({
   );
 }
 
+/** How often the page asks for the state of sheets that are queued or running (US-04.5: ≤ 3 s). */
+export const POLL_INTERVAL_MS = 3_000;
+
 /**
- * The body of a project page (US-02, US-03): the upload control and the documents with their
- * sheets. The PDF goes straight to private storage; this component only ever sends the
- * application small JSON requests.
+ * The body of a project page (US-02, US-03, US-04): the upload control and the documents with
+ * their sheets. The PDF goes straight to private storage; this component only ever sends the
+ * application small JSON requests. While a sheet is queued or being processed it asks the server
+ * for the state of the project's sheets every 3 seconds, so "Em fila", "A processar" and "Pronta"
+ * appear without reloading; the work itself runs on the server and does not depend on this page.
  */
 export function ProjectWorkspace({
   projectId,
@@ -87,6 +97,7 @@ export function ProjectWorkspace({
   startNotice,
   copy,
   intl,
+  pricingHref,
 }: {
   projectId: string;
   initialDocuments: PublicDocument[];
@@ -94,6 +105,8 @@ export function ProjectWorkspace({
   startNotice: Notice | null;
   copy: ProjectsCopy;
   intl: string;
+  /** Where the quota messages send the person (US-08 criteria 5 and 6). */
+  pricingHref: string;
 }) {
   const [documents, setDocuments] = useState(initialDocuments);
   const [upload, setUpload] = useState<UploadState>({ kind: "idle" });
@@ -104,6 +117,42 @@ export function ProjectWorkspace({
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
+
+  const waiting = documents.some((document) =>
+    document.sheets.some((sheet) => isActive(sheet.status)),
+  );
+  useEffect(() => {
+    if (!waiting) return;
+    let stopped = false;
+    async function refresh() {
+      if (document.hidden) return;
+      const response = await fetch(`/api/projects/${projectId}/sheets`, {
+        cache: "no-store",
+      }).catch(() => null);
+      if (stopped || !response?.ok) return;
+      const fresh = parseSheetList(await response.json().catch(() => null));
+      if (stopped || !fresh) return;
+      const byId = new Map(fresh.map((sheet) => [sheet.id, sheet]));
+      setDocuments((current) =>
+        current.map((entry) => ({
+          ...entry,
+          sheets: entry.sheets.map((sheet) => {
+            const update = byId.get(sheet.id);
+            return update ? applyProgress(sheet, update) : sheet;
+          }),
+        })),
+      );
+    }
+    const timer = setInterval(() => void refresh(), POLL_INTERVAL_MS);
+    // Coming back to a tab that was in the background: do not wait for the next tick.
+    const onVisible = () => void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [waiting, projectId]);
 
   function changeSheet(updated: PublicSheet) {
     setDocuments((current) =>
@@ -235,6 +284,7 @@ export function ProjectWorkspace({
               document={document}
               copy={copy}
               intl={intl}
+              pricingHref={pricingHref}
               onSheetChange={changeSheet}
             />
           ))

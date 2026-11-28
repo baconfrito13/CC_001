@@ -143,13 +143,20 @@ test.describe("US-03: the scale of a sheet", () => {
     await expect(process(sheet)).toBeEnabled();
   });
 
-  test("US-03.2: 'Processar' on a sheet with a scale says plainly that processing is not in this version yet", async ({
+  test("US-03.2: 'Processar' on a sheet with a scale starts processing it (the sheet leaves 'Carregada')", async ({
     page,
   }) => {
     await projectWithPlan(page, ["ESC. 1/200"]);
     const sheet = card(page, 1);
+    await expect(sheet.getByTestId("sheet-status")).toHaveText(
+      copy.process.status.uploaded,
+    );
     await process(sheet).click();
-    await expect(sheet.getByText(copy.process.unavailable)).toBeVisible();
+    // The sheet has one pen only, so the engine refuses it (US-04.6); what matters here is that
+    // the request was accepted and the sheet moved on.
+    await expect(sheet.getByTestId("sheet-status")).not.toHaveText(
+      copy.process.status.uploaded,
+    );
   });
 
   test("US-03.3: a manual value prevails over the detected one and is recorded as manual", async ({

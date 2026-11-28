@@ -4,11 +4,13 @@ import type {
   DocumentRecord,
   FinalizeDocumentResult,
   NewSheet,
+  NewSheetGroup,
   ProjectRecord,
   ProjectSummary,
   RegisterDocumentResult,
   ScaleSource,
   SetScaleResult,
+  SheetGroupRecord,
   SheetRecord,
   StalePendingDocument,
   Workspace,
@@ -40,9 +42,58 @@ interface DocumentRow {
   createdAt: Date;
 }
 
-interface SheetRow extends SheetRecord {
+/**
+ * A stored sheet: what `SheetRecord` shows plus what only the server needs. `groupCount` is not
+ * stored: it is the number of group rows, like the SQL `sheet_json`.
+ */
+interface SheetRow extends Omit<SheetRecord, "groupCount"> {
   userId: string;
   createdAt: Date;
+  styleCount: number | null;
+  geometryPath: string | null;
+  durationMs: number | null;
+  failureReason: string | null;
+  queuedAt: Date | null;
+  processingStartedAt: Date | null;
+  processedAt: Date | null;
+}
+
+/** The fields a sheet needs at birth; everything the processing fills in starts empty. */
+export type SheetSeed = Pick<
+  SheetRow,
+  | "id"
+  | "documentId"
+  | "projectId"
+  | "userId"
+  | "pageNo"
+  | "widthPt"
+  | "heightPt"
+  | "scaleRatio"
+  | "scaleSource"
+  | "status"
+  | "createdAt"
+> &
+  Partial<
+    Pick<
+      SheetRow,
+      "needsRecalc" | "elementCount" | "styleCount" | "dominantShare" | "processedAt"
+    >
+  >;
+
+export function newSheetRow(seed: SheetSeed): SheetRow {
+  return {
+    needsRecalc: false,
+    elementCount: null,
+    styleCount: null,
+    dominantShare: null,
+    geometryPath: null,
+    durationMs: null,
+    failureReason: null,
+    queuedAt: null,
+    processingStartedAt: null,
+    processedAt: null,
+    ...seed,
+  };
 }
 
 /** Accounts of the mock sign-in (and the owners of the demo data). */
@@ -79,6 +130,7 @@ export class MemoryWorkspace implements Workspace {
   private readonly projects = new Map<string, ProjectRow>();
   private readonly documents = new Map<string, DocumentRow>();
   private readonly sheets = new Map<string, SheetRow>();
+  private readonly groups = new Map<string, SheetGroupRecord[]>();
 
   constructor(private readonly directory: MemoryUserDirectory) {}
 
@@ -88,8 +140,22 @@ export class MemoryWorkspace implements Workspace {
   }
 
   private toSheet(row: SheetRow): SheetRecord {
-    const { userId: _userId, createdAt: _createdAt, ...sheet } = row;
-    return { ...sheet };
+    // Explicit fields: what the server keeps for itself (paths, timings) never leaves here.
+    return {
+      id: row.id,
+      documentId: row.documentId,
+      projectId: row.projectId,
+      pageNo: row.pageNo,
+      widthPt: row.widthPt,
+      heightPt: row.heightPt,
+      scaleRatio: row.scaleRatio,
+      scaleSource: row.scaleSource,
+      status: row.status,
+      needsRecalc: row.needsRecalc,
+      elementCount: row.elementCount,
+      groupCount: this.groups.get(row.id)?.length ?? 0,
+      dominantShare: row.dominantShare,
+    };
   }
 
   private toDocument(row: DocumentRow): DocumentRecord {
@@ -172,7 +238,10 @@ export class MemoryWorkspace implements Workspace {
       if (doc.projectId === input.projectId) this.documents.delete(doc.id);
     }
     for (const sheet of [...this.sheets.values()]) {
-      if (sheet.projectId === input.projectId) this.sheets.delete(sheet.id);
+      if (sheet.projectId === input.projectId) {
+        this.sheets.delete(sheet.id);
+        this.groups.delete(sheet.id);
+      }
     }
     return true;
   }
@@ -260,7 +329,7 @@ export class MemoryWorkspace implements Workspace {
       }
     }
     for (const sheet of input.sheets) {
-      const row: SheetRow = {
+      const row = newSheetRow({
         id: randomUUID(),
         documentId: doc.id,
         projectId: doc.projectId,
@@ -271,9 +340,8 @@ export class MemoryWorkspace implements Workspace {
         scaleRatio: sheet.scaleRatio,
         scaleSource: sheet.scaleSource,
         status: "uploaded",
-        needsRecalc: false,
         createdAt: input.now,
-      };
+      });
       this.sheets.set(row.id, row);
     }
     doc.status = "ready";
@@ -338,8 +406,48 @@ export class MemoryWorkspace implements Workspace {
     return { ok: true, sheet: this.toSheet(row), previousRatio, previousSource };
   }
 
+  async listSheetGroups(input: {
+    userId: string;
+    sheetId: string;
+  }): Promise<SheetGroupRecord[]> {
+    const row = this.sheets.get(input.sheetId);
+    if (row?.userId !== input.userId) return [];
+    // Same order as the SQL function: areas first, bigger groups first, then by style key.
+    return (this.groups.get(row.id) ?? [])
+      .map((group) => ({ ...group }))
+      .sort(
+        (a, b) =>
+          a.kind.localeCompare(b.kind) ||
+          b.elementCount - a.elementCount ||
+          (a.styleKey < b.styleKey ? -1 : a.styleKey > b.styleKey ? 1 : 0),
+      );
+  }
+
   async userExists(email: string): Promise<boolean> {
     return this.directory.findByEmail(email) !== undefined;
+  }
+
+  // The processing queue (memory-processing.ts) works on the same rows. These are the only
+  // doors into them; the interface above never hands out a mutable row.
+
+  sheetRow(sheetId: string): SheetRow | undefined {
+    return this.sheets.get(sheetId);
+  }
+
+  sheetRows(): IterableIterator<SheetRow> {
+    return this.sheets.values();
+  }
+
+  documentStoragePath(documentId: string): string | undefined {
+    return this.documents.get(documentId)?.storagePath;
+  }
+
+  /** The groups of a run replace those of the one before (the quantities belong to the run). */
+  replaceGroups(sheetId: string, groups: readonly NewSheetGroup[]): void {
+    this.groups.set(
+      sheetId,
+      groups.map((group) => ({ ...group, reviewState: "pending" as const })),
+    );
   }
 
   // Test and demo support (the SQL side gets this from the seed and from `auth.users`).
@@ -374,8 +482,15 @@ export class MemoryWorkspace implements Workspace {
     this.documents.set(row.id, row);
   }
 
-  seedSheet(row: SheetRow): void {
-    this.sheets.set(row.id, row);
+  seedSheet(seed: SheetSeed): void {
+    this.sheets.set(seed.id, newSheetRow(seed));
+  }
+
+  seedGroups(sheetId: string, groups: readonly SheetGroupRecord[]): void {
+    this.groups.set(
+      sheetId,
+      groups.map((group) => ({ ...group })),
+    );
   }
 }
 

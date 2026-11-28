@@ -4,23 +4,30 @@ import {
   attemptFailureSchema,
   attemptStatusSchema,
   balanceSchema,
+  claimedSheetSchema,
   commitResultSchema,
   type DataStore,
   documentSchema,
   documentsSchema,
   finalizeDocumentSchema,
+  finishSheetSchema,
   founderResultSchema,
   grantLotResultSchema,
   projectListSchema,
   projectSchema,
+  queueDepthSchema,
+  quotaStateSchema,
   rateLimitSchema,
   registerDocumentSchema,
   releaseResultSchema,
   reserveResultSchema,
   revokeResultSchema,
   setScaleSchema,
+  sheetGroupsSchema,
   sheetSchema,
   stalePendingSchema,
+  submitSheetSchema,
+  sweptSchema,
   trialResultSchema,
 } from "./types";
 
@@ -122,6 +129,12 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           { p_user: i.userId, p_slots: i.slots },
           founderResultSchema,
         ),
+      quotaState: (i) =>
+        run(
+          "ledger_quota_state",
+          { p_user: i.userId, p_now: iso(i.now) },
+          quotaStateSchema,
+        ),
     },
     workspace: {
       createProject: (i) =>
@@ -203,7 +216,67 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           { p_user: i.userId, p_sheet: i.sheetId, p_ratio: i.ratio, p_now: iso(i.now) },
           setScaleSchema,
         ),
+      listSheetGroups: (i) =>
+        run(
+          "list_sheet_groups",
+          { p_user: i.userId, p_sheet: i.sheetId },
+          sheetGroupsSchema,
+        ),
       userExists: (email) => run("auth_user_exists", { p_email: email }, z.boolean()),
+    },
+    processing: {
+      submit: (i) =>
+        run(
+          "submit_sheet",
+          { p_user: i.userId, p_sheet: i.sheetId, p_now: iso(i.now) },
+          submitSheetSchema,
+        ),
+      claimNext: (i) =>
+        run(
+          "claim_next_sheet",
+          { p_now: iso(i.now), p_per_user: i.perUser },
+          claimedSheetSchema,
+        ),
+      finish: (i) =>
+        run(
+          "finish_sheet",
+          {
+            p_sheet: i.sheetId,
+            p_outcome: i.outcome,
+            p_data: {
+              element_count: i.result.elementCount ?? null,
+              style_count: i.result.styleCount ?? null,
+              dominant_share: i.result.dominantShare ?? null,
+              geometry_path: i.result.geometryPath ?? null,
+              duration_ms: i.result.durationMs ?? null,
+              failure_reason: i.result.failureReason ?? null,
+              groups: (i.result.groups ?? []).map((group) => ({
+                style_key: group.styleKey,
+                kind: group.kind,
+                stroke: group.stroke,
+                fill: group.fill,
+                line_width_pt: group.lineWidthPt,
+                dash: group.dash,
+                element_count: group.elementCount,
+                area_m2: group.areaM2,
+                perimeter_m: group.perimeterM,
+                length_m: group.lengthM,
+              })),
+            },
+            p_scale_ratio: i.scaleRatio,
+            p_now: iso(i.now),
+          },
+          finishSheetSchema,
+        ),
+      async sweepStuck(i) {
+        const result = await run(
+          "sweep_stuck_sheets",
+          { p_before: iso(i.before), p_limit: i.limit, p_now: iso(i.now) },
+          sweptSchema,
+        );
+        return result.swept;
+      },
+      depth: () => run("queue_depth", {}, queueDepthSchema),
     },
     security: {
       rateLimitHit: (i) =>

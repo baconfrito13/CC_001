@@ -18,6 +18,22 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   if (!devRoutesEnabled(getEnv())) return problem(404, "not_found");
+
+  // `?balance=<email>`: the sheets that account can still use (US-08: "the balance is unchanged").
+  const balanceOf = new URL(request.url).searchParams.get("balance");
+  if (balanceOf !== null) {
+    const store = await getDataStore();
+    const user = isMemoryDataStore(store)
+      ? store.directory.findByEmail(balanceOf)
+      : undefined;
+    if (!(isMemoryDataStore(store) && user)) return problem(404, "not_found");
+    const balance = await store.ledger.balance({ userId: user.id, now: new Date() });
+    return Response.json(
+      { available: balance.available, frozen: balance.frozen },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const storage = await getObjectStorage();
   if (!isMemoryObjectStorage(storage)) return problem(404, "not_found");
 
