@@ -20,6 +20,12 @@ import {
 } from "../support/documents-world";
 import { type ProcessingWorld, processingWorld } from "../support/processing-world";
 
+/** The operator's checks, silenced: these tests are about the other steps of the run. */
+const quietOps = {
+  checkAlerts: async () => [] as never[],
+  purgeCounters: async () => 0,
+};
+
 const HOST = "rastoplan.test";
 const ORIGIN = `https://${HOST}`;
 
@@ -557,6 +563,7 @@ describe("GET /api/cron/maintenance (T-16)", () => {
       documents: async () => w.service,
       processing: async () => ({ service: w.processing, executor: w.executor }),
       billing: async () => ({ expireGraces: async () => 0 }),
+      ops: async () => quietOps,
       secret: () => configured ?? undefined,
       log: createLogger(() => {}),
     });
@@ -589,6 +596,8 @@ describe("GET /api/cron/maintenance (T-16)", () => {
       sweptSheets: 0,
       processedSheets: 0,
       expiredSubscriptions: 0,
+      alerts: [],
+      purgedCounters: 0,
     });
     w.advance(11 * MINUTE);
     const second = await run(w, { authorization: `Bearer ${secret}` });
@@ -598,6 +607,8 @@ describe("GET /api/cron/maintenance (T-16)", () => {
       sweptSheets: 0,
       processedSheets: 0,
       expiredSubscriptions: 0,
+      alerts: [],
+      purgedCounters: 0,
     });
     expect(w.storage.has("uploads", dead.path ?? "")).toBe(false);
     expect(await (await run(w, { authorization: `Bearer ${secret}` })).json()).toEqual({
@@ -605,6 +616,8 @@ describe("GET /api/cron/maintenance (T-16)", () => {
       sweptSheets: 0,
       processedSheets: 0,
       expiredSubscriptions: 0,
+      alerts: [],
+      purgedCounters: 0,
     });
   });
 });

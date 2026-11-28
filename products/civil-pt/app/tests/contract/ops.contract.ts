@@ -130,16 +130,13 @@ export function defineOpsContract(label: string, create: () => Promise<Harness>)
       const locked = `locked-${Math.random().toString(16).slice(2)}`;
       await security().attemptFailed({ emailHash: stale, now: T0 });
       await security().attemptFailed({ emailHash: stale, now: T0 });
+      // A lock longer than the retention (not something the app does, but the guard is the rule).
       for (let i = 0; i < 5; i += 1) {
-        await security().attemptFailed({ emailHash: locked, now: T0 });
-      }
-      const later = new Date(T0.getTime() + 20 * 3_600_000);
-      expect(
-        (await security().attemptStatus({ emailHash: locked, now: later })).locked,
-      ).toBe(false);
-      // Lock again close to `later`, so it is still locked when the purge runs.
-      for (let i = 0; i < 5; i += 1) {
-        await security().attemptFailed({ emailHash: locked, now: later });
+        await security().attemptFailed({
+          emailHash: locked,
+          now: T0,
+          lockSeconds: 48 * 3_600,
+        });
       }
 
       const purgeAt = new Date(T0.getTime() + 26 * 3_600_000);

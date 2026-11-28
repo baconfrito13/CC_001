@@ -12,6 +12,12 @@ import { vectorA2 } from "../../fixtures/sheets";
 import { MINUTE } from "../support/documents-world";
 import { type ProcessingWorld, processingWorld } from "../support/processing-world";
 
+/** The operator's checks, silenced: these tests are about the other steps of the run. */
+const quietOps = {
+  checkAlerts: async () => [] as never[],
+  purgeCounters: async () => 0,
+};
+
 const HOST = "rastoplan.test";
 const ORIGIN = `https://${HOST}`;
 const SECRET = "cron-secret-0123456789abcdef0123456789";
@@ -413,10 +419,67 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
         documents: async () => w.service,
         processing: async () => ({ service: w.processing, executor: w.executor }),
         billing: async () => ({ expireGraces: async () => 0 }),
+        ops: async () => quietOps,
         secret: () => SECRET,
         log: createLogger(() => {}),
       },
     );
+
+  it("ops: the run tells the operator's checks how many stuck sheets it had to fail", async () => {
+    const { w, user, sheetId } = await setup();
+    await w.processing.request({ userId: user, sheetId });
+    await w.store.processing.claimNext({ now: w.now, perUser: 3 });
+    w.advance(6 * MINUTE);
+    const seen: number[] = [];
+    const response = await handleMaintenance(
+      new Request(`${ORIGIN}/api/cron/maintenance`, {
+        headers: { authorization: `Bearer ${SECRET}` },
+      }),
+      {
+        documents: async () => w.service,
+        processing: async () => ({ service: w.processing, executor: w.executor }),
+        billing: async () => ({ expireGraces: async () => 0 }),
+        ops: async () => ({
+          checkAlerts: async ({ sweptThisRun }) => {
+            seen.push(sweptThisRun);
+            return ["stuck_sheets" as const];
+          },
+          purgeCounters: async () => 7,
+        }),
+        secret: () => SECRET,
+        log: createLogger(() => {}),
+      },
+    );
+    expect(await response.json()).toMatchObject({
+      sweptSheets: 1,
+      alerts: ["stuck_sheets"],
+      purgedCounters: 7,
+    });
+    expect(seen).toEqual([1]);
+  });
+
+  it("ops: an operator's check that fails does not stop the run, but the run says so with a 500", async () => {
+    const { w } = await setup();
+    const response = await handleMaintenance(
+      new Request(`${ORIGIN}/api/cron/maintenance`, {
+        headers: { authorization: `Bearer ${SECRET}` },
+      }),
+      {
+        documents: async () => w.service,
+        processing: async () => ({ service: w.processing, executor: w.executor }),
+        billing: async () => ({ expireGraces: async () => 0 }),
+        ops: async () => ({
+          checkAlerts: async () => {
+            throw new Error("stats down");
+          },
+          purgeCounters: async () => 0,
+        }),
+        secret: () => SECRET,
+        log: createLogger(() => {}),
+      },
+    );
+    expect(response.status).toBe(500);
+  });
 
   it("starts the executor when sheets are waiting: a lost after() never strands a queued sheet", async () => {
     const { w, user, sheetId } = await setup();
@@ -428,6 +491,8 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
       sweptSheets: 0,
       processedSheets: 1,
       expiredSubscriptions: 0,
+      alerts: [],
+      purgedCounters: 0,
     });
     expect(await w.statusOf(user, sheetId)).toBe("ready");
     expect(await w.balanceOf(user)).toBe(4);
@@ -446,6 +511,8 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
       sweptSheets: 1,
       processedSheets: 0,
       expiredSubscriptions: 0,
+      alerts: [],
+      purgedCounters: 0,
     });
     expect(await w.statusOf(user, sheetId)).toBe("failed");
     expect(await w.balanceOf(user)).toBe(5);
@@ -467,6 +534,7 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
         documents: async () => broken,
         processing: async () => ({ service: w.processing, executor: w.executor }),
         billing: async () => ({ expireGraces: async () => 0 }),
+        ops: async () => quietOps,
         secret: () => SECRET,
         log: createLogger(() => {}),
       },
