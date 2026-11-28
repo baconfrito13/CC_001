@@ -6,9 +6,11 @@ import type {
   MapNodeRecord,
   NewSheet,
   NewSheetGroup,
+  OpenSampleResult,
   ProjectRecord,
   ProjectSummary,
   RegisterDocumentResult,
+  SampleProjectInput,
   ScaleSource,
   SetScaleResult,
   SheetGroupRecord,
@@ -167,6 +169,14 @@ export class MemoryUserDirectory {
   add(user: MemoryUser): void {
     this.byId.set(user.id, user);
     this.byEmail.set(MemoryUserDirectory.key(user.email), user);
+  }
+
+  /** The account is gone (US-15): its email can sign up again as a new account. */
+  remove(id: string): void {
+    const user = this.byId.get(id);
+    if (!user) return;
+    this.byId.delete(id);
+    this.byEmail.delete(MemoryUserDirectory.key(user.email));
   }
 
   findByEmail(email: string): MemoryUser | undefined {
@@ -555,6 +565,100 @@ export class MemoryWorkspace implements Workspace {
 
   documentCreatedAt(documentId: string): Date | undefined {
     return this.documents.get(documentId)?.createdAt;
+  }
+
+  /**
+   * US-11: the sample project, mirroring `create_sample_project`: one project marked as the
+   * sample, a ready document, a processed sheet and its groups, no reservation. One per account.
+   */
+  createSample(input: SampleProjectInput): OpenSampleResult {
+    const existing = [...this.projects.values()]
+      .filter((project) => project.userId === input.userId && project.isSample)
+      .sort(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+      )[0];
+    if (existing) {
+      const sheet = [...this.sheets.values()]
+        .filter((candidate) => candidate.projectId === existing.id)
+        .sort((a, b) => a.pageNo - b.pageNo || a.id.localeCompare(b.id))[0];
+      if (sheet) {
+        return {
+          ok: true,
+          created: false,
+          projectId: existing.id,
+          documentId: sheet.documentId,
+          sheetId: sheet.id,
+        };
+      }
+    }
+    this.projects.set(input.projectId, {
+      id: input.projectId,
+      userId: input.userId,
+      name: input.name,
+      createdAt: input.now,
+      isSample: true,
+    });
+    this.documents.set(input.documentId, {
+      id: input.documentId,
+      projectId: input.projectId,
+      userId: input.userId,
+      storagePath: input.storagePath,
+      fileName: input.fileName,
+      sizeBytes: input.sizeBytes,
+      pageCount: 1,
+      status: "ready",
+      createdAt: input.now,
+    });
+    this.sheets.set(
+      input.sheetId,
+      newSheetRow({
+        id: input.sheetId,
+        documentId: input.documentId,
+        projectId: input.projectId,
+        userId: input.userId,
+        pageNo: 1,
+        widthPt: input.sheet.widthPt,
+        heightPt: input.sheet.heightPt,
+        scaleRatio: input.sheet.scaleRatio,
+        scaleSource: "detected",
+        status: "ready",
+        createdAt: input.now,
+        elementCount: input.sheet.elementCount,
+        styleCount: input.sheet.styleCount,
+        dominantShare: input.sheet.dominantShare,
+        processedAt: input.now,
+      }),
+    );
+    const row = this.sheets.get(input.sheetId);
+    if (row) row.geometryPath = input.geometryPath;
+    this.replaceGroups(input.sheetId, input.groups);
+    return {
+      ok: true,
+      created: true,
+      projectId: input.projectId,
+      documentId: input.documentId,
+      sheetId: input.sheetId,
+    };
+  }
+
+  /** US-15: every project of the account, with its documents, sheets, groups and map. */
+  deleteAllOf(userId: string): void {
+    for (const project of [...this.projects.values()]) {
+      if (project.userId !== userId) continue;
+      this.projects.delete(project.id);
+    }
+    for (const doc of [...this.documents.values()]) {
+      if (doc.userId === userId) this.documents.delete(doc.id);
+    }
+    for (const sheet of [...this.sheets.values()]) {
+      if (sheet.userId !== userId) continue;
+      this.sheets.delete(sheet.id);
+      this.groups.delete(sheet.id);
+    }
+    for (const node of [...this.mapNodes.values()]) {
+      if (node.userId === userId) this.mapNodes.delete(node.id);
+    }
   }
 
   /** Test mode: make a project the sample one (US-11 will create it that way). */

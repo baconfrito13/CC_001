@@ -11,8 +11,10 @@ import {
   commitResultSchema,
   contactSchema,
   createMapNodeSchema,
+  customerDeletedSchema,
   customerLookupSchema,
   type DataStore,
+  deleteAccountSchema,
   deleteMapNodeSchema,
   disputeSchema,
   documentSchema,
@@ -23,6 +25,7 @@ import {
   founderResultSchema,
   grantLotResultSchema,
   okSchema,
+  openSampleSchema,
   overviewSchema,
   paymentFailedSchema,
   projectListSchema,
@@ -466,6 +469,8 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
         );
         return found.userId;
       },
+      customerDeleted: (i) =>
+        run("customer_deleted", { p_customer: i.customerId }, customerDeletedSchema),
       async customerOf(i) {
         const found = await run(
           "billing_customer_lookup",
@@ -556,6 +561,49 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           disputeSchema,
         ),
       overview: (i) => run("billing_overview", { p_user: i.userId }, overviewSchema),
+    },
+    account: {
+      createSampleProject: (i) =>
+        run(
+          "create_sample_project",
+          {
+            p_user: i.userId,
+            p_project: i.projectId,
+            p_document: i.documentId,
+            p_sheet: i.sheetId,
+            p_name: i.name,
+            p_file_name: i.fileName,
+            p_path: i.storagePath,
+            p_geometry_path: i.geometryPath,
+            p_size: i.sizeBytes,
+            p_width: i.sheet.widthPt,
+            p_height: i.sheet.heightPt,
+            p_scale: i.sheet.scaleRatio,
+            p_elements: i.sheet.elementCount,
+            p_styles: i.sheet.styleCount,
+            p_dominant: i.sheet.dominantShare,
+            p_groups: i.groups.map((group) => ({
+              style_key: group.styleKey,
+              kind: group.kind,
+              stroke: group.stroke,
+              fill: group.fill,
+              line_width_pt: group.lineWidthPt,
+              dash: group.dash,
+              element_count: group.elementCount,
+              area_m2: group.areaM2,
+              perimeter_m: group.perimeterM,
+              length_m: group.lengthM,
+            })),
+            p_now: iso(i.now),
+          },
+          openSampleSchema,
+        ),
+      deleteAccount: (i) =>
+        run(
+          "delete_account",
+          { p_user: i.userId, p_audit_ref: i.auditRef, p_now: iso(i.now) },
+          deleteAccountSchema,
+        ),
     },
   };
 }

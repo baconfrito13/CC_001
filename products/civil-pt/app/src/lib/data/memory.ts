@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { trialEmailHash } from "@/lib/core/email";
+import { MemoryAccount } from "./memory-account";
 import { MemoryBilling } from "./memory-billing";
 import { MemoryMap } from "./memory-map";
 import { MemoryProcessing } from "./memory-processing";
@@ -84,6 +85,17 @@ export class MemoryLedger implements Ledger {
       if (r.lotId === lotId && r.state !== "released") count += 1;
     }
     return count;
+  }
+
+  /** US-15: the lots, the reservations and the founder place go with the account. */
+  deleteUser(userId: string): void {
+    for (const lot of [...this.lots.values()]) {
+      if (lot.userId === userId) this.lots.delete(lot.id);
+    }
+    for (const reservation of [...this.reservations.values()]) {
+      if (reservation.userId === userId) this.reservations.delete(reservation.sheetId);
+    }
+    this.founders.delete(userId);
   }
 
   private usableLots(userId: string, now: Date): { lot: Lot; remaining: number }[] {
@@ -420,6 +432,7 @@ export class MemoryDataStore implements DataStore {
   readonly review: MemoryReview;
   readonly map: MemoryMap;
   readonly billing: MemoryBilling;
+  readonly account: MemoryAccount;
   private readonly users = new Map<string, { frozen: boolean }>();
   /** Sheets registered only for the ledger tests (no project or document behind them). */
   private readonly registeredSheets = new Map<string, { userId: string }>();
@@ -443,6 +456,19 @@ export class MemoryDataStore implements DataStore {
       contactOf: (userId) => {
         const user = this.directory.findById(userId);
         return user ? { email: user.email, locale: user.locale } : undefined;
+      },
+    });
+    this.account = new MemoryAccount({
+      workspace: this.workspace,
+      userExists: (userId) => this.users.has(userId),
+      deleteUser: (userId) => {
+        this.workspace.deleteAllOf(userId);
+        this.ledger.deleteUser(userId);
+        this.review.deleteUser(userId);
+        this.map.deleteUser(userId);
+        this.billing.deleteUser(userId);
+        this.directory.remove(userId);
+        this.users.delete(userId);
       },
     });
   }

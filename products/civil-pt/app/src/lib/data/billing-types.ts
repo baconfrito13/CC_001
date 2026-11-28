@@ -236,6 +236,10 @@ export const customerLookupSchema = z
   .object({ user_id: id.nullable(), customer_id: id.nullable() })
   .transform((r) => ({ userId: r.user_id, customerId: r.customer_id }));
 
+export const customerDeletedSchema = z
+  .object({ deleted: z.boolean() })
+  .transform((r) => r.deleted);
+
 export const contactSchema = z
   .object({ email: z.string().min(3), locale: z.enum(["en", "pt"]) })
   .nullable();

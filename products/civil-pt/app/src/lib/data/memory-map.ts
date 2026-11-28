@@ -76,6 +76,13 @@ export class MemoryMap implements QuantityMap {
 
   constructor(private readonly workspace: MemoryWorkspace) {}
 
+  /** US-15: the export records of an erased account go with it. */
+  deleteUser(userId: string): void {
+    for (let index = this.exports.length - 1; index >= 0; index -= 1) {
+      if (this.exports[index]?.userId === userId) this.exports.splice(index, 1);
+    }
+  }
+
   /** How many exports a project has recorded (the SQL side counts `map_exports`). */
   exportCount(projectId: string): number {
     return this.exports.filter((entry) => entry.projectId === projectId).length;

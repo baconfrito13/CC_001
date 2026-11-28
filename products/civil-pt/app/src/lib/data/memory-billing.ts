@@ -67,6 +67,8 @@ const copy = (row: SubscriptionRow): SubscriptionRecord => ({
 
 export class MemoryBilling implements Billing {
   private readonly events = new Set<string>();
+  /** Customers of erased accounts: remembered without the person (`deleted_customers`). */
+  private readonly erasedCustomers = new Set<string>();
   private readonly customerByUser = new Map<string, string>();
   private readonly userByCustomer = new Map<string, string>();
   private readonly purchases = new Map<string, PurchaseRow>();
@@ -98,6 +100,27 @@ export class MemoryBilling implements Billing {
 
   async userOfCustomer(input: { customerId: string }): Promise<string | null> {
     return this.userByCustomer.get(input.customerId) ?? null;
+  }
+
+  async customerDeleted(input: { customerId: string }): Promise<boolean> {
+    return this.erasedCustomers.has(input.customerId);
+  }
+
+  /**
+   * US-15, like `delete_account`: the subscription and the customer link go, the purchases stay
+   * for the fiscal retention but lose their owner, and the customer id is remembered.
+   */
+  deleteUser(userId: string): void {
+    const customer = this.customerByUser.get(userId);
+    if (customer) {
+      this.erasedCustomers.add(customer);
+      this.userByCustomer.delete(customer);
+      this.customerByUser.delete(userId);
+    }
+    this.subscriptions.delete(userId);
+    for (const row of this.purchases.values()) {
+      if (row.userId === userId) row.userId = null;
+    }
   }
 
   async customerOf(input: { userId: string }): Promise<string | null> {

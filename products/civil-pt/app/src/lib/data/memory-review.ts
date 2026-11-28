@@ -28,6 +28,14 @@ export class MemoryReview implements Review {
     private readonly ledger: MemoryLedger,
   ) {}
 
+  /** US-15: the trust answers and the activation of an erased account go with it. */
+  deleteUser(userId: string): void {
+    for (const [sheetId, answer] of [...this.answers]) {
+      if (answer.userId === userId) this.answers.delete(sheetId);
+    }
+    this.activated.delete(userId);
+  }
+
   /** When the account was activated, if it was (test support: the SQL side reads `profiles`). */
   activatedAt(userId: string): Date | undefined {
     return this.activated.get(userId);
