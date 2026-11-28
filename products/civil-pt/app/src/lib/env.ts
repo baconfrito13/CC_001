@@ -131,6 +131,17 @@ export const envSchema = z.object({
   GRACE_DAYS: limit(7, 0, 60),
   FOUNDER_PRICE_SLOTS: limit(10, 0, 1_000),
   UPLOADS_PER_HOUR: limit(30, 1, 10_000),
+
+  // Reading untrusted PDFs (SEC-03, T-04, src/lib/pdf-isolation): a thread that is stopped when it
+  // runs out of time or memory, so a hostile file cannot freeze or exhaust the server.
+  /** `worker`: a thread per job (required in production). `inline`: the caller's thread (tests, debugging). */
+  PDF_ISOLATION: adapter(["worker", "inline"], "worker"),
+  /** Hard limit for reading an upload (the finalize request itself is limited to 60 s). */
+  PDF_INSPECT_SECONDS: limit(20, 1, 55),
+  /** Wall-clock budget of one sheet, the engine's own deadline (the thread is stopped 10 s later). */
+  PROCESSING_BUDGET_SECONDS: limit(240, 5, 280),
+  /** V8 heap limit of one PDF thread, in MB. */
+  PDF_WORKER_HEAP_MB: limit(1024, 128, 4096),
 });
 
 export type Env = z.output<typeof envSchema>;
@@ -233,6 +244,9 @@ function productionProblems(env: Env): string[] {
   }
   if (override) return problems;
 
+  if (env.PDF_ISOLATION === "inline") {
+    problems.push("PDF_ISOLATION=inline: not allowed in production (SEC-03: use worker)");
+  }
   for (const active of testAdaptersIn(env)) {
     problems.push(`${active}: test adapter, not allowed in production`);
   }

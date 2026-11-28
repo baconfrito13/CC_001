@@ -7,7 +7,7 @@ import {
   type ObjectStorage,
   type UploadRejectReason,
 } from "@/lib/storage/types";
-import { inspectPdf } from "./inspect";
+import { type InspectOutcome, inspectPdf } from "./inspect";
 
 /**
  * Projects, uploads and sheets (US-02), independent of HTTP. A PDF never passes through the
@@ -26,6 +26,11 @@ export interface DocumentsDeps {
   log: Logger;
   now: () => Date;
   newId: () => string;
+  /**
+   * Reads an uploaded PDF. Production passes the one that runs in a thread that can be stopped
+   * (SEC-03); the default reads on the caller's thread, which is what the unit tests want.
+   */
+  inspect?: (bytes: Uint8Array, options: { maxPages: number }) => Promise<InspectOutcome>;
   limits: {
     maxPdfBytes: number;
     maxPages: number;
@@ -54,6 +59,7 @@ export type NotFound = { ok: false; reason: "not_found" };
 
 export function createDocumentsService(deps: DocumentsDeps) {
   const { store, storage, events, log, limits } = deps;
+  const inspect = deps.inspect ?? inspectPdf;
 
   async function allowed(key: string, limit: number): Promise<number | null> {
     const now = deps.now();
@@ -211,7 +217,7 @@ export function createDocumentsService(deps: DocumentsDeps) {
         return { ok: false, reason: "rejected", rejection: "size" } as const;
       }
 
-      const inspected = await inspectPdf(bytes, { maxPages: limits.maxPages });
+      const inspected = await inspect(bytes, { maxPages: limits.maxPages });
       if (!inspected.ok) {
         await reject(input.userId, document, inspected.reason);
         return { ok: false, reason: "rejected", rejection: inspected.reason } as const;

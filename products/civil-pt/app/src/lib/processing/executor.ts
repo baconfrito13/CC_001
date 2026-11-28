@@ -39,7 +39,12 @@ export interface ExecutorDeps {
   events: Tracker;
   log: Logger;
   now: () => Date;
-  limits: { maxElements: number; lowDiversityShare: number };
+  limits: {
+    maxElements: number;
+    lowDiversityShare: number;
+    /** The wall-clock budget of one sheet; {@link SHEET_BUDGET_MS} when absent. */
+    budgetMs?: number;
+  };
   /** Test seam: replaces the engine (a fake that fails or waits). */
   analyze?: (
     bytes: Uint8Array,
@@ -127,7 +132,7 @@ export function createExecutor(deps: ExecutorDeps) {
         scaleRatio: claimed.scaleRatio,
         maxElements: deps.limits.maxElements,
         lowDiversityShare: deps.limits.lowDiversityShare,
-        deadlineMs: SHEET_BUDGET_MS,
+        deadlineMs: deps.limits.budgetMs ?? SHEET_BUDGET_MS,
       });
       const elementCount = analysis.sheet.elements.count;
 

@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { demoFixtures } from "../../src/lib/data/fixtures";
 import {
   balanceOf,
   chooseFile,
@@ -15,6 +14,7 @@ import {
   T,
   test,
 } from "./app-helpers";
+import { endTrial } from "./billing-helpers";
 
 const copy = T.projects.pt;
 const status = (sheet: Locator) => sheet.getByTestId("sheet-status");
@@ -71,11 +71,12 @@ test.describe("US-08: quota messages and free reprocessing", () => {
   test("US-08.5: with a zero balance the message says there are no sheets, links to /pt/precos, and the sheet is not processed", async ({
     page,
   }) => {
-    // Daniel's trial ran out and he bought nothing (demo data). Only this test signs in as him.
-    const daniel = demoFixtures.users[3];
-    const email = daniel?.email ?? "";
-    expect(email).toContain("daniel");
+    // An account whose 14-day trial is over and that bought nothing, like the demo account
+    // "daniel", but made here: a shared demo account would hit the sign-in limit of its e-mail
+    // and share its code with the same test running twice at once (D-005).
+    const email = newEmail();
     const { project } = await uploadPlan(page, email, 1);
+    await endTrial(page, email);
     const sheet = card(page);
     expect(await balanceOf(page, email)).toBe(0);
 

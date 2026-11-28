@@ -4,6 +4,7 @@ import { getDataStore } from "@/lib/data";
 import { devRoutesEnabled } from "@/lib/dev";
 import { getEnv } from "@/lib/env";
 import { getEvents } from "@/lib/events";
+import { getPdfIsolation } from "@/lib/pdf-isolation/context";
 import { getObjectStorage } from "@/lib/storage";
 import { createExecutor, type Executor } from "./executor";
 import { applyHold } from "./holds";
@@ -42,9 +43,13 @@ export async function getProcessing(): Promise<Processing> {
       events,
       log: logger,
       now,
+      // The sheet is measured in a thread that is stopped when it runs out of time or memory
+      // (SEC-03, T-04), so a hostile PDF fails its own sheet and nothing else.
+      analyze: getPdfIsolation().analyze,
       limits: {
         maxElements: env.PROCESSING_MAX_ELEMENTS,
         lowDiversityShare: env.LOW_DIVERSITY_SHARE,
+        budgetMs: env.PROCESSING_BUDGET_SECONDS * 1000,
       },
       ...(devRoutesEnabled(env)
         ? { beforeRun: (claimed: { sheetId: string }) => applyHold(claimed.sheetId) }

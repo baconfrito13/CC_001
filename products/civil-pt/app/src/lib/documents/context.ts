@@ -4,6 +4,7 @@ import { logger } from "@/lib/core/logger";
 import { getDataStore } from "@/lib/data";
 import { getEnv } from "@/lib/env";
 import { getEvents } from "@/lib/events";
+import { getPdfIsolation } from "@/lib/pdf-isolation/context";
 import { getObjectStorage } from "@/lib/storage";
 import { createDocumentsService, type DocumentsService } from "./service";
 
@@ -20,6 +21,7 @@ export async function getDocumentsService(): Promise<DocumentsService> {
     log: logger,
     now: () => new Date(),
     newId: randomUUID,
+    inspect: getPdfIsolation().inspect,
     limits: {
       maxPdfBytes: env.MAX_PDF_MB * BYTES_PER_MB,
       maxPages: env.MAX_PDF_PAGES,

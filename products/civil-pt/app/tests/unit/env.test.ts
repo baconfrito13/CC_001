@@ -168,6 +168,10 @@ describe("adapters and limits (S-01)", () => {
       GRACE_DAYS: 7,
       FOUNDER_PRICE_SLOTS: 10,
       UPLOADS_PER_HOUR: 30,
+      PDF_ISOLATION: "worker",
+      PDF_INSPECT_SECONDS: 20,
+      PROCESSING_BUDGET_SECONDS: 240,
+      PDF_WORKER_HEAP_MB: 1024,
     });
   });
 
@@ -314,6 +318,30 @@ describe("production boot guard (T-10, SR-08)", () => {
     expect(message({ ...prod, CRON_SECRET: "" })).toContain("CRON_SECRET");
     expect(message({ ...prod, HASH_SALT: "" })).toContain("HASH_SALT");
     expect(message({ ...prod, CRON_SECRET: "short" })).toContain("CRON_SECRET");
+  });
+
+  it("SEC-03: a production server reads PDFs in a worker thread, never on the request thread", () => {
+    expect(message({ ...prod, PDF_ISOLATION: "inline" })).toContain("PDF_ISOLATION");
+    expect(message({ ...prod, PDF_ISOLATION: "worker" })).toBe("");
+    // Outside production, and in a local production build with the CI switch, it is a choice.
+    expect(message({ NODE_ENV: "development", PDF_ISOLATION: "inline" })).toBe("");
+    expect(
+      message({
+        NODE_ENV: "production",
+        ALLOW_TEST_ADAPTERS: "true",
+        PDF_ISOLATION: "inline",
+      }),
+    ).toBe("");
+  });
+
+  it("SEC-03: the PDF limits are bounded integers", () => {
+    expect(message({ PDF_INSPECT_SECONDS: "0" })).toContain("PDF_INSPECT_SECONDS");
+    expect(message({ PDF_INSPECT_SECONDS: "56" })).toContain("PDF_INSPECT_SECONDS");
+    expect(message({ PROCESSING_BUDGET_SECONDS: "4" })).toContain(
+      "PROCESSING_BUDGET_SECONDS",
+    );
+    expect(message({ PDF_WORKER_HEAP_MB: "64" })).toContain("PDF_WORKER_HEAP_MB");
+    expect(message({ PDF_ISOLATION: "thread" })).toContain("PDF_ISOLATION");
   });
 
   it("allows test adapters in a production build only with the explicit CI switch", () => {

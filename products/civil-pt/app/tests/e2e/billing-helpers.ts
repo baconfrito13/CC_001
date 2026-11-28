@@ -1,7 +1,10 @@
+import { mkdir, rm, stat } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { pricing } from "../../src/config/site";
 import { formatLongDate } from "../../src/lib/billing/dates";
-import { devState, newEmail, signInViaApi, T } from "./app-helpers";
+import { devState, newEmail, signInViaApi, T, test } from "./app-helpers";
 import { COPY } from "./helpers";
 
 /** What the tests of billing share: choosing an offer, paying on the test page, driving the mock Stripe. */
@@ -99,4 +102,76 @@ export async function eventsMatching(
       event.name === name &&
       Object.entries(props).every(([key, value]) => event.props[key] === value),
   );
+}
+
+// ---- The launch places (global to the server) ----------------------------------------------------
+
+/**
+ * The first ten Company subscriptions get the launch price, and the places are global to the
+ * server: one test needs them free, another needs them all taken, and every test that buys
+ * Company adds a `purchase_completed` event the first two count. Left alone, such tests only pass
+ * on a fresh server, in an order, once (D-005). So a test that needs a state of the places
+ * declares it, and the tests that declare one run one at a time, each setting the state it needs
+ * first; the tests that do not buy Company never wait.
+ *
+ *   test("...", launchPlaces("free"), async ({ page }) => { ... });
+ *
+ * `guardLaunchPlaces()` registers the hooks once at the top of the spec file. The lock is a
+ * directory in the temporary folder: the workers of one run are separate processes on one machine.
+ */
+export type LaunchPlaces = "free" | "taken" | "any";
+
+const LAUNCH_PLACES = "launch-places";
+const LOCK_DIR = path.join(os.tmpdir(), "rastoplan-e2e-launch-places.lock");
+/** A lock this old belongs to a run that was killed. */
+const LOCK_STALE_MS = 5 * 60_000;
+const LOCK_WAIT_MS = 240_000;
+
+export const launchPlaces = (state: LaunchPlaces) =>
+  ({ annotation: { type: LAUNCH_PLACES, description: state } }) as const;
+
+async function takeLock(): Promise<() => Promise<void>> {
+  const giveUp = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      await mkdir(LOCK_DIR);
+      return () => rm(LOCK_DIR, { recursive: true, force: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    const age = await stat(LOCK_DIR).then(
+      (info) => Date.now() - info.mtimeMs,
+      () => 0,
+    );
+    if (age > LOCK_STALE_MS) {
+      await rm(LOCK_DIR, { recursive: true, force: true });
+      continue;
+    }
+    if (Date.now() > giveUp) throw new Error("timed out waiting for the launch places");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+export function guardLaunchPlaces() {
+  // One test at a time per worker, so one handle is enough.
+  let release: (() => Promise<void>) | undefined;
+  test.beforeEach(async ({ request, baseURL }, testInfo) => {
+    const wanted = testInfo.annotations.find(
+      (annotation) => annotation.type === LAUNCH_PLACES,
+    )?.description as LaunchPlaces | undefined; // reason: written by launchPlaces() above
+    if (!wanted) return;
+    testInfo.setTimeout(testInfo.timeout + LOCK_WAIT_MS);
+    release = await takeLock();
+    if (wanted === "any") return;
+    const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+    const response = await request.post("/api/dev/payments", {
+      headers: { "content-type": "application/json", origin },
+      data: { action: wanted === "free" ? "reset_founder_slots" : "fill_founder_slots" },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  });
+  test.afterEach(async () => {
+    await release?.();
+    release = undefined;
+  });
 }
