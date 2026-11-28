@@ -148,13 +148,24 @@ export interface SecurityStore {
   /**
    * Forget the counters nobody can still need (docs/04-architecture.md section 13): rate-limit
    * windows more than 25 hours old, wrong-code counts untouched for 24 hours and not locked.
+   * It also forgets the trial fingerprint of an erased account once the retention of the privacy
+   * policy has passed (`TRIAL_GRANT_RETENTION_MONTHS` after the trial was granted).
    */
   purgeCounters(input: { now: Date }): Promise<PurgedCounters>;
 }
 
+/**
+ * How long the fingerprint of an erased account's e-mail is kept after its trial was granted,
+ * as the privacy policy promises (section 2, "até 12 meses depois da data em que a avaliação foi
+ * concedida"). The SQL function `purge_counters` spells the same 12 months.
+ */
+export const TRIAL_GRANT_RETENTION_MONTHS = 12;
+
 export interface PurgedCounters {
   rateLimits: number;
   attempts: number;
+  /** `trial_grants` rows of erased accounts older than the retention (D-002). */
+  trialGrants: number;
 }
 
 export const ATTEMPT_MAX_FAILURES = 5;
@@ -1110,9 +1121,14 @@ export const purgedCountersSchema = z
   .object({
     rate_limits: z.number().int().nonnegative(),
     attempts: z.number().int().nonnegative(),
+    trial_grants: z.number().int().nonnegative(),
   })
   .transform(
-    (r): PurgedCounters => ({ rateLimits: r.rate_limits, attempts: r.attempts }),
+    (r): PurgedCounters => ({
+      rateLimits: r.rate_limits,
+      attempts: r.attempts,
+      trialGrants: r.trial_grants,
+    }),
   );
 
 export const queueDepthSchema = z.object({

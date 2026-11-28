@@ -27,6 +27,7 @@ import {
   type ReserveResult,
   type RevokeResult,
   type SecurityStore,
+  TRIAL_GRANT_RETENTION_MONTHS,
   type TrialResult,
 } from "./types";
 
@@ -39,6 +40,22 @@ import {
 
 const DAY_MS = 86_400_000;
 const MAX_RETURNS_PER_LOT = 3;
+
+/**
+ * `date - interval 'N months'` as PostgreSQL computes it: the same day of the month N months
+ * earlier (clamped to the last day of a shorter month), at the same time of day, in UTC.
+ */
+function monthsBefore(date: Date, months: number): Date {
+  const result = new Date(date.getTime());
+  const day = result.getUTCDate();
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() - months);
+  const lastDay = new Date(
+    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  result.setUTCDate(Math.min(day, lastDay));
+  return result;
+}
 
 interface Lot {
   id: string;
@@ -71,7 +88,11 @@ interface AttemptRow {
 export class MemoryLedger implements Ledger {
   private readonly lots = new Map<string, Lot>();
   private readonly reservations = new Map<string, Reservation>();
-  private readonly trialHashes = new Set<string>();
+  /** `trial_grants`: the hash of the e-mail, when it was granted and whose it still is (D-002). */
+  private readonly trialHashes = new Map<
+    string,
+    { userId: string | null; createdAt: Date }
+  >();
   private readonly founders = new Set<string>();
   private seq = 0;
 
@@ -99,6 +120,27 @@ export class MemoryLedger implements Ledger {
       if (reservation.userId === userId) this.reservations.delete(reservation.sheetId);
     }
     this.founders.delete(userId);
+    // The hash stays (one trial per e-mail), but it no longer points at anybody (US-15.2).
+    for (const grant of this.trialHashes.values()) {
+      if (grant.userId === userId) grant.userId = null;
+    }
+  }
+
+  /**
+   * `purge_counters`, for the trial records: the hash of an erased account's e-mail is kept for
+   * 12 months after the trial was granted and then forgotten (the privacy policy's promise); the
+   * hash of an account that still exists stays as long as the account does.
+   */
+  purgeTrialGrants(now: Date): number {
+    const cutoff = monthsBefore(now, TRIAL_GRANT_RETENTION_MONTHS);
+    let purged = 0;
+    for (const [hash, grant] of [...this.trialHashes]) {
+      if (grant.userId === null && grant.createdAt < cutoff) {
+        this.trialHashes.delete(hash);
+        purged += 1;
+      }
+    }
+    return purged;
   }
 
   private usableLots(userId: string, now: Date): { lot: Lot; remaining: number }[] {
@@ -166,7 +208,7 @@ export class MemoryLedger implements Ledger {
   }): Promise<TrialResult> {
     const hash = trialEmailHash(input.email);
     if (this.trialHashes.has(hash)) return { granted: false, reason: "already_used" };
-    this.trialHashes.add(hash);
+    this.trialHashes.set(hash, { userId: input.userId, createdAt: input.now });
     const lot = this.addLot({
       userId: input.userId,
       origin: "trial",
@@ -344,6 +386,15 @@ export class MemoryLedger implements Ledger {
     }
   }
 
+  /**
+   * Test support (e2e only): give every launch place back. The places are global to the server,
+   * so a test that needs them free (or all taken) sets that state itself instead of relying on
+   * what an earlier test or an earlier run left behind.
+   */
+  clearFounders(): void {
+    this.founders.clear();
+  }
+
   async tryFounderPrice(input: {
     userId: string;
     slots: number;
@@ -358,6 +409,9 @@ export class MemoryLedger implements Ledger {
 class MemorySecurity implements SecurityStore {
   private readonly windows = new Map<string, number>();
   private readonly attempts = new Map<string, AttemptRow>();
+
+  /** `purgeTrialGrants` lives with the ledger, which owns the trial records. */
+  constructor(private readonly purgeTrialGrants: (now: Date) => number) {}
 
   async rateLimitHit(input: {
     key: string;
@@ -447,14 +501,18 @@ class MemorySecurity implements SecurityStore {
         attempts += 1;
       }
     }
-    return { rateLimits, attempts };
+    return {
+      rateLimits,
+      attempts,
+      trialGrants: this.purgeTrialGrants(input.now),
+    };
   }
 }
 
 export class MemoryDataStore implements DataStore {
   readonly name = "memory" as const;
   readonly ledger: MemoryLedger;
-  readonly security: MemorySecurity = new MemorySecurity();
+  readonly security: MemorySecurity;
   readonly directory = new MemoryUserDirectory();
   readonly workspace: MemoryWorkspace = new MemoryWorkspace(this.directory);
   readonly processing: MemoryProcessing;
@@ -476,6 +534,7 @@ export class MemoryDataStore implements DataStore {
         },
       },
     });
+    this.security = new MemorySecurity((now) => this.ledger.purgeTrialGrants(now));
     this.processing = new MemoryProcessing(this.workspace, this.ledger);
     this.review = new MemoryReview(this.workspace, this.ledger);
     this.map = new MemoryMap(this.workspace);

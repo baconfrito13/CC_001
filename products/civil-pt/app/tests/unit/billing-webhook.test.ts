@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { eventOf } from "@/lib/billing/stripe-events";
 import { envelopeSchema } from "@/lib/billing/stripe-schemas";
-import { RetryableEvent, UnprocessableEvent } from "@/lib/billing/webhook";
+import {
+  HANDLED_EVENT_TYPES,
+  RetryableEvent,
+  UnprocessableEvent,
+} from "@/lib/billing/webhook";
 import { billingWorld, days, T0 } from "../support/billing-world";
 
 /** Reserve and commit `n` fresh sheets of the account. */
@@ -120,6 +124,129 @@ describe("US-12: the Pass Concurso", () => {
         now: days(91),
       }),
     ).toEqual({ ok: false, reason: "no_balance" });
+  });
+});
+
+describe("D-001: a Pass paid with a delayed method (Multibanco, SEPA debit)", () => {
+  /** What Stripe sends when the customer chose a method whose money arrives later. */
+  function delayedPass(world: ReturnType<typeof billingWorld>, offerId = "pass-60") {
+    const { event, paymentIntent } = world.passCheckout(offerId, {
+      paymentStatus: "unpaid",
+    });
+    const confirmed = (init: { id?: string; at?: Date } = {}) =>
+      eventOf(
+        "checkout.session.async_payment_succeeded",
+        { ...event.data.object, payment_status: "paid" },
+        { id: init.id ?? world.eventId(), created: init.at ?? world.at(3) },
+      );
+    return { event, paymentIntent, confirmed };
+  }
+
+  it("an unpaid checkout grants nothing, and is acknowledged so Stripe stops retrying it", async () => {
+    const world = billingWorld();
+    const { event } = delayedPass(world);
+    expect(await world.deliver(event)).toBe("handled");
+    expect(await world.available(T0)).toBe(0);
+    expect(await world.lots(T0)).toHaveLength(0);
+    expect(world.events("purchase_completed")).toHaveLength(0);
+    const { purchases } = await world.store.billing.overview({ userId: world.userId });
+    expect(purchases).toHaveLength(0);
+    // The customer is linked already: the later events find the account through it.
+    expect(
+      (await world.store.billing.overview({ userId: world.userId })).hasCustomer,
+    ).toBe(true);
+  });
+
+  it("when the money arrives, checkout.session.async_payment_succeeded grants the Pass once, from the day it was confirmed", async () => {
+    const world = billingWorld();
+    const { event, confirmed } = delayedPass(world);
+    await world.deliver(event);
+    expect(await world.deliver(confirmed({ at: world.at(3) }))).toBe("handled");
+
+    const lots = await world.lots(world.at(3));
+    expect(lots).toHaveLength(1);
+    expect(lots[0]).toMatchObject({ origin: "pass", remaining: 60 });
+    // The 90 days start when the customer has the sheets, not when the checkout was opened.
+    expect(lots[0]?.expiresAt.toISOString()).toBe(days(3 + 90).toISOString());
+    expect(world.events("purchase_completed").map((e) => e.props)).toEqual([
+      { kind: "pass", pass_size: 60, amount_eur: 129, founder_price: false },
+    ]);
+    const { purchases } = await world.store.billing.overview({ userId: world.userId });
+    expect(purchases[0]).toMatchObject({
+      kind: "pass",
+      passSize: 60,
+      sheets: 60,
+      amountMinor: 12_900,
+    });
+  });
+
+  it("the confirmation delivered twice, or as a second event for the same payment, grants one lot", async () => {
+    const world = billingWorld();
+    const { event, confirmed } = delayedPass(world);
+    await world.deliver(event);
+    const success = confirmed();
+    expect(await world.deliver(success)).toBe("handled");
+    expect(await world.deliver(success)).toBe("duplicate");
+    expect(await world.deliver(confirmed())).toBe("handled");
+    expect(await world.available(world.at(3))).toBe(60);
+    expect(world.events("purchase_completed")).toHaveLength(1);
+  });
+
+  it("a confirmation that arrives before its checkout still grants once, and the late checkout adds nothing", async () => {
+    const world = billingWorld();
+    const { event, confirmed } = delayedPass(world);
+    await world.deliver(confirmed());
+    await world.deliver(event);
+    expect(await world.available(world.at(3))).toBe(60);
+    expect(world.events("purchase_completed")).toHaveLength(1);
+  });
+
+  it("a failed delayed payment grants nothing and is only logged, without naming anybody", async () => {
+    const world = billingWorld();
+    const { event } = delayedPass(world);
+    await world.deliver(event);
+    const failed = eventOf(
+      "checkout.session.async_payment_failed",
+      { ...event.data.object, payment_status: "unpaid" },
+      { id: world.eventId(), created: world.at(2) },
+    );
+    expect(await world.deliver(failed)).toBe("handled");
+    expect(await world.available(world.at(2))).toBe(0);
+    expect(world.events("purchase_completed")).toHaveLength(0);
+    expect(world.warnings.join("\n")).toContain("async_payment_failed");
+    expect(world.warnings.join("\n")).not.toContain(world.address);
+  });
+
+  it("a confirmation for an account that was erased in the meantime grants nothing and is not retried", async () => {
+    const world = billingWorld();
+    const { event, confirmed } = delayedPass(world);
+    await world.deliver(event);
+    await world.store.account.deleteAccount({
+      userId: world.userId,
+      auditRef: "ref-d001",
+      now: T0,
+    });
+    expect(await world.deliver(confirmed())).toBe("ignored");
+    expect(world.events("purchase_completed")).toHaveLength(0);
+  });
+
+  it("a confirmation that is not a valid checkout session is refused and never retried", async () => {
+    const world = billingWorld();
+    const event = eventOf(
+      "checkout.session.async_payment_succeeded",
+      { id: "cs_1", mode: "payment" },
+      { id: "evt_bad_async", created: T0 },
+    );
+    await expect(world.deliver(event)).rejects.toBeInstanceOf(UnprocessableEvent);
+  });
+
+  it("the reconciliation script knows both events, so a missed confirmation can be replayed", () => {
+    expect(HANDLED_EVENT_TYPES).toEqual(
+      expect.arrayContaining([
+        "checkout.session.async_payment_succeeded",
+        "checkout.session.async_payment_failed",
+      ]),
+    );
   });
 });
 

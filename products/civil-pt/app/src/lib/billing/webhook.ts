@@ -67,6 +67,11 @@ export class RetryableEvent extends Error {
 
 export const HANDLED_EVENT_TYPES = [
   "checkout.session.completed",
+  // Delayed-notification methods (Multibanco, SEPA debit, ...): `completed` arrives while the
+  // money is still on its way (`payment_status: "unpaid"`) and Stripe confirms it later with one
+  // of these two. Without them a customer could pay and never be given the sheets (D-001).
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
@@ -188,6 +193,10 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
     }
     // A subscription is granted by its first invoice (`invoice.paid`), once Stripe has the money.
     if (session.mode !== "payment") return;
+    // Not paid yet (a delayed method): nothing is granted now. Stripe says when the money arrives
+    // with `checkout.session.async_payment_succeeded`, which comes back through this function with
+    // `payment_status: "paid"`; the purchase and the lot are keyed by the payment, so the two
+    // events can never grant twice.
     if (session.payment_status !== "paid") return;
 
     const offer = offerOf(meta.offer, "pass");
@@ -216,6 +225,16 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
       now: at,
     });
     if (lot.created) events.track("purchase_completed", purchaseProps(offer, net, false));
+  }
+
+  /**
+   * A delayed payment that Stripe could not collect: nothing was granted (see
+   * `onCheckoutCompleted`), so there is nothing to take back. Acknowledged and logged, without
+   * naming anybody, so the operator can see it in the logs.
+   */
+  async function onAsyncPaymentFailed(raw: unknown): Promise<void> {
+    parse<CheckoutSession>(checkoutSessionSchema, raw, "checkout_session");
+    log.warn("async_payment_failed", { route: "/api/webhooks/stripe" });
   }
 
   async function onSubscriptionSnapshot(raw: unknown, at: Date): Promise<void> {
@@ -419,7 +438,10 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
     const object = event.data.object;
     switch (event.type) {
       case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
         return onCheckoutCompleted(object, at);
+      case "checkout.session.async_payment_failed":
+        return onAsyncPaymentFailed(object);
       case "customer.subscription.created":
       case "customer.subscription.updated":
         return onSubscriptionSnapshot(object, at);

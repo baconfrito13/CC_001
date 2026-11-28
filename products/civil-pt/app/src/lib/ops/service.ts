@@ -84,7 +84,7 @@ export function createOpsService(deps: OpsDeps) {
       });
       if (!turn.allowed) return 0;
       const purged = await store.security.purgeCounters({ now });
-      return purged.rateLimits + purged.attempts;
+      return purged.rateLimits + purged.attempts + purged.trialGrants;
     },
   };
 }

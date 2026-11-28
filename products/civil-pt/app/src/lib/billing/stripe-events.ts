@@ -76,13 +76,15 @@ export function checkoutSession(
     subscriptionId?: string;
     netMinor: number;
     taxMinor: number;
+    /** "unpaid": a delayed method (Multibanco, SEPA) whose money has not arrived yet. */
+    paymentStatus?: "paid" | "unpaid";
   },
 ): Record<string, unknown> {
   return {
     id: who.id,
     object: "checkout.session",
     mode: who.mode,
-    payment_status: "paid",
+    payment_status: who.paymentStatus ?? "paid",
     client_reference_id: who.userId,
     customer: who.customerId,
     payment_intent: who.paymentIntent ?? null,

@@ -1,14 +1,18 @@
+import { randomInt } from "node:crypto";
 import { defaultLocale, site } from "../../src/config/site";
 import { en } from "../../src/content/en";
 import { pt } from "../../src/content/pt";
 
-let counter = 0;
-
-/** A unique client IP per call, so tests never share the waitlist rate-limit bucket. */
+/**
+ * A client address nobody else used in the last minutes, so tests never share a rate-limit bucket.
+ * The server (and its in-memory limiter) outlives test workers, worker restarts after a failure
+ * and repeated runs (`--repeat-each`): a counter or a worker index would hand the same address out
+ * again and a bucket that an earlier test filled would answer 429 to a later one (D-005). 24
+ * random bits make a collision practically impossible.
+ */
 export function uniqueIp(): string {
-  counter += 1;
-  const worker = Number(process.env.TEST_PARALLEL_INDEX ?? 0) % 250;
-  return `10.${worker}.${Math.floor(counter / 250) % 250}.${(counter % 250) + 1}`;
+  const octet = () => randomInt(0, 256);
+  return `10.${octet()}.${octet()}.${octet()}`;
 }
 
 /**

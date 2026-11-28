@@ -437,6 +437,10 @@ test.describe("US-05: reviewing a sheet", () => {
     await page.keyboard.press("+");
     await expect.poll(scale).toBeGreaterThan(fit * 1.4);
     await page.keyboard.press("+");
+    // Each key is one step of 1.5 (two presses: 2.25 times the fit). Read the value only once the
+    // second press has been applied: a bare read right after the key can still see the first
+    // step, and the "-" that follows would then be compared with a stale number (D-004).
+    await expect.poll(scale).toBeGreaterThan(fit * 1.8);
     const zoomed = await scale();
     await page.keyboard.press("-");
     await expect.poll(scale).toBeLessThan(zoomed);

@@ -106,7 +106,13 @@ export function billingWorld(
     /** `checkout.session.completed` of a Pass. Returns the payment intent. */
     passCheckout(
       offerId: string,
-      init: { id?: string; at?: Date; taxMinor?: number } = {},
+      init: {
+        id?: string;
+        at?: Date;
+        taxMinor?: number;
+        /** "unpaid": a delayed method (Multibanco, SEPA debit) whose money is still on its way. */
+        paymentStatus?: "paid" | "unpaid";
+      } = {},
     ) {
       const paymentIntent = `pi_${randomUUID().slice(0, 12)}`;
       const event = eventOf(
@@ -118,6 +124,7 @@ export function billingWorld(
           paymentIntent,
           netMinor: net(offerId, false),
           taxMinor: init.taxMinor ?? 0,
+          ...(init.paymentStatus ? { paymentStatus: init.paymentStatus } : {}),
         }),
         { id: init.id ?? eventId(), created: init.at ?? T0 },
       );

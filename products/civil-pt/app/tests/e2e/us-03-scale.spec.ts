@@ -8,6 +8,9 @@ import {
   fileOf,
   newEmail,
   pdf,
+  plan,
+  processedSheets,
+  sheetStates,
   signInViaApi,
   T,
   test,
@@ -183,16 +186,30 @@ test.describe("US-03: the scale of a sheet", () => {
     ).toBe(true);
   });
 
-  test("US-03.3: quantities already computed are marked 'a recalcular' when the scale changes (demo sheet processed at 1:100)", async ({
+  test("US-03.3: quantities already computed are marked 'a recalcular' when the scale changes (a sheet processed at the detected 1:100)", async ({
     page,
   }) => {
-    const ana = demoFixtures.users[0];
-    const project = demoFixtures.projects[0];
-    const processed = demoFixtures.sheets[0];
-    expect(processed?.status).toBe("ready");
-    expect(processed?.scaleRatio).toBe(100);
-    await signInViaApi(page, ana?.email ?? "");
-    await page.goto(`/pt/app/projetos/${project?.id}`);
+    // The account, the project and the processed sheet are this test's own: the scale of a shared
+    // demo sheet would stay at 1:200 after the first run and make every repetition fail (D-005).
+    const { project, sheets } = await processedSheets(page, plan(2), {
+      pages: 2,
+      process: false,
+    });
+    const first = sheets[0];
+    expect(first, "the first sheet of the upload").toBeDefined();
+    // Processed with the scale the page announced, never confirmed by hand: "detected", not manual.
+    const queued = await page.request.post(`/api/sheets/${first?.id}/process`, {
+      headers: { "content-type": "application/json", origin: new URL(page.url()).origin },
+    });
+    expect([200, 202]).toContain(queued.status());
+    await expect
+      .poll(
+        async () =>
+          (await sheetStates(page, project.id)).find((s) => s.id === first?.id)?.status,
+        { timeout: 60_000, intervals: [500] },
+      )
+      .toBe("ready");
+    await page.goto(project.url);
 
     const sheet = card(page, 1);
     await expect(sheet.getByTestId("scale-summary")).toContainText("Escala: 1:100");
