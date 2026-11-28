@@ -52,7 +52,7 @@ export default async function PricingPage({ params }: PageParams) {
       </div>
       <Pricing locale={locale} dict={dict} variant="full" />
       <FAQ dict={dict} />
-      {features.waitlist ? <CTA locale={locale} dict={dict} /> : null}
+      {features.waitlist ? <CTA locale={locale} dict={dict} source="pricing" /> : null}
     </>
   );
 }

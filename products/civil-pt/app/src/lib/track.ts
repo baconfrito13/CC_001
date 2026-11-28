@@ -12,7 +12,8 @@
  * PostHog: events appear in "Activity" and can be used in funnels.
  */
 export interface AnalyticsEvents {
-  waitlist_signup: { locale: string };
+  /** The "Pedir demonstração" form was sent (PRD section 9, docs/04-architecture.md section 12). */
+  demo_requested: { locale: string; source: "home" | "pricing" };
   checkout_start: { plan: string; locale: string };
 }
 

@@ -44,7 +44,7 @@ export default async function HomePage({ params }: PageParams) {
       <HowItWorks dict={dict} />
       {features.pricing ? <Pricing locale={locale} dict={dict} variant="teaser" /> : null}
       <FAQ dict={dict} />
-      {features.waitlist ? <CTA locale={locale} dict={dict} /> : null}
+      {features.waitlist ? <CTA locale={locale} dict={dict} source="home" /> : null}
       <JsonLd
         data={softwareApplicationJsonLd(
           config,

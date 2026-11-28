@@ -40,11 +40,14 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export function WaitlistForm({
   locale,
+  source,
   privacyHref,
   externalLinkHint,
   strings,
 }: {
   locale: string;
+  /** The page the form sits on, sent with the `demo_requested` event. */
+  source: "home" | "pricing";
   privacyHref: string;
   externalLinkHint: string;
   strings: WaitlistStrings;
@@ -87,7 +90,7 @@ export function WaitlistForm({
         body: JSON.stringify({ email, consent, locale, website }),
       });
       if (response.ok) {
-        track("waitlist_signup", { locale });
+        track("demo_requested", { locale, source });
         setStatus("success");
         return;
       }

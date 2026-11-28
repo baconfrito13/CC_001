@@ -6,7 +6,15 @@ import { container } from "./ui";
 import { WaitlistForm } from "./WaitlistForm";
 
 /** Final call to action: the waitlist form. */
-export function CTA({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export function CTA({
+  locale,
+  dict,
+  source,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  source: "home" | "pricing";
+}) {
   return (
     <section
       id="waitlist"
@@ -25,6 +33,7 @@ export function CTA({ locale, dict }: { locale: Locale; dict: Dictionary }) {
         </div>
         <WaitlistForm
           locale={locale}
+          source={source}
           privacyHref={localizedPath(locale, "/legal/privacy")}
           externalLinkHint={dict.a11y.externalLink}
           strings={{

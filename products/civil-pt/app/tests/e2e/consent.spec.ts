@@ -204,7 +204,9 @@ test.describe("analytics only after consent (Plausible, not cookieless)", () => 
     const queued = await page.evaluate(() =>
       (window as any).plausible?.q?.map((args: unknown[]) => [...args]),
     );
-    expect(queued).toEqual([["waitlist_signup", { props: { locale: "pt" } }]]);
+    expect(queued).toEqual([
+      ["demo_requested", { props: { locale: "pt", source: "home" } }],
+    ]);
   });
 
   test("the security policy allows the configured analytics provider without violations", async ({
