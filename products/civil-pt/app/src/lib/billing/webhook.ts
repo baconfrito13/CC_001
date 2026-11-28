@@ -45,6 +45,18 @@ export class UnprocessableEvent extends Error {
   }
 }
 
+/**
+ * The event is about an account that was erased (US-15): Stripe still sends the follow-ups of what
+ * we cancelled, and a payment page opened before the erasure can still complete. There is nobody
+ * left to apply them to; they are acknowledged (not retried) and nothing is granted.
+ */
+export class ErasedAccount extends Error {
+  constructor() {
+    super("stripe event for an erased account");
+    this.name = "ErasedAccount";
+  }
+}
+
 /** The event is fine but cannot be applied yet (its account is not known): Stripe should retry. */
 export class RetryableEvent extends Error {
   constructor(public readonly reason: string) {
@@ -121,16 +133,24 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
     return offer;
   };
 
+  /** Is the account still there? An erased one has no contact (its email went with it). */
+  async function assertAccountExists(userId: string): Promise<string> {
+    if (!(await billing.contact({ userId }))) throw new ErasedAccount();
+    return userId;
+  }
+
   /** The account an object belongs to: our metadata first, the customer mapping second. */
   async function userOf(
     metadata: Record<string, string> | null | undefined,
     customer: string | null | undefined,
   ): Promise<string> {
     const ours = checkoutMetadataSchema.safeParse(metadata ?? {});
-    if (ours.success) return ours.data.userId;
+    if (ours.success) return assertAccountExists(ours.data.userId);
     if (customer) {
       const user = await billing.userOfCustomer({ customerId: customer });
-      if (user) return user;
+      if (user) return assertAccountExists(user);
+      if (await billing.customerDeleted({ customerId: customer }))
+        throw new ErasedAccount();
     }
     throw new RetryableEvent("unknown_account");
   }
@@ -162,7 +182,7 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
     );
     if (session.mode === "setup") return;
     const meta = metadataOf(session.metadata);
-    const userId = meta.userId;
+    const userId = await assertAccountExists(meta.userId);
     if (session.customer) {
       await billing.linkCustomer({ userId, customerId: session.customer });
     }
@@ -203,6 +223,7 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
     const meta = metadataOf(sub.metadata);
     const offer = offerOf(meta.offer, "subscription");
     if (offer.kind !== "subscription") return;
+    await assertAccountExists(meta.userId);
     const founder = meta.founder === "1" && offer.plan === "empresa";
     await billing.linkCustomer({ userId: meta.userId, customerId: sub.customer });
     const result = await billing.upsertSubscription({
@@ -431,6 +452,8 @@ export function createWebhookProcessor(deps: WebhookDeps): WebhookProcessor {
         await dispatch(event, new Date(event.created * 1000));
         return "handled";
       } catch (error) {
+        // An erased account: the claim stays, so a replay is a plain duplicate.
+        if (error instanceof ErasedAccount) return "ignored";
         await billing.releaseEvent({ eventId: event.id });
         throw error;
       }

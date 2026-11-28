@@ -743,3 +743,60 @@ describe("the webhook refuses what it cannot trust or apply", () => {
     ).toBe(true);
   });
 });
+
+describe("US-15: events that still arrive for an erased account", () => {
+  it("US-15.2: Stripe's follow-up events are acknowledged and ignored, not retried for days", async () => {
+    const world = billingWorld();
+    await world.deliver(
+      world.subscriptionCreated("empresa", { subscriptionId: "sub_gone", at: T0 }),
+    );
+    await world.deliver(
+      world.invoice("invoice.paid", "empresa", { subscriptionId: "sub_gone", at: T0 }),
+    );
+    expect(await world.lots(T0)).toHaveLength(1);
+
+    await world.store.account.deleteAccount({
+      userId: world.userId,
+      auditRef: "ref",
+      now: days(1),
+    });
+
+    // What Stripe sends after we cancel the subscription on erasure, and a late renewal.
+    const deleted = world.subscriptionDeleted("empresa", {
+      subscriptionId: "sub_gone",
+      at: days(1),
+    });
+    expect(await world.deliver(deleted)).toBe("ignored");
+    expect(await world.deliver(deleted)).toBe("duplicate");
+    expect(
+      await world.deliver(
+        world.invoice("invoice.paid", "empresa", {
+          subscriptionId: "sub_gone",
+          at: days(31),
+        }),
+      ),
+    ).toBe("ignored");
+    expect(
+      await world.deliver(
+        world.subscriptionUpdated("empresa", { subscriptionId: "sub_gone", at: days(2) }),
+      ),
+    ).toBe("ignored");
+    // Nothing came back to life: no lot, no subscription, no customer, no new purchase.
+    expect(await world.lots(days(31))).toHaveLength(0);
+    const overview = await world.store.billing.overview({ userId: world.userId });
+    expect(overview.subscription).toBeNull();
+    expect(overview.hasCustomer).toBe(false);
+  });
+
+  it("US-15.2: a checkout that completes after the erasure grants nothing", async () => {
+    const world = billingWorld();
+    const { event } = world.passCheckout("pass-20");
+    await world.store.account.deleteAccount({
+      userId: world.userId,
+      auditRef: "ref",
+      now: T0,
+    });
+    expect(await world.deliver(event)).toBe("ignored");
+    expect(world.events("purchase_completed")).toHaveLength(0);
+  });
+});

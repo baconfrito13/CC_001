@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { DeleteAccount } from "@/components/account/DeleteAccount";
+import { ExportDataButton } from "@/components/account/ExportDataButton";
 import { PaymentWatch } from "@/components/billing/PaymentWatch";
 import { PortalButton } from "@/components/billing/PortalButton";
 import { button, container } from "@/components/ui";
 import { contact, type Locale, pricing } from "@/config/site";
+import { accountCopy } from "@/content/app/account";
 import { billingCopy } from "@/content/app/billing";
 import { userFromCookies } from "@/lib/auth";
 import { formatLongDate, formatShortDate } from "@/lib/billing/dates";
@@ -39,6 +42,7 @@ export default async function AccountPage({ params, searchParams }: PageProps) {
   if (!user) redirect(localizedPath(locale, "/entrar"));
 
   const copy = billingCopy[locale].account;
+  const data = accountCopy[locale].data;
   const view = await loadAccountView(user.id);
   const { balance, subscription, purchases } = view;
   const returned = (await searchParams).pagamento === "ok";
@@ -260,6 +264,24 @@ export default async function AccountPage({ params, searchParams }: PageProps) {
             </table>
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="data-title" className="space-y-6">
+        <div>
+          <h2 id="data-title" className="font-display text-xl font-semibold">
+            {data.title}
+          </h2>
+          <p className="mt-1 text-muted-foreground">{data.intro}</p>
+        </div>
+        <div className="space-y-3 rounded-xl border border-border bg-card p-5 text-card-foreground">
+          <h3 className="font-display text-lg font-semibold">{data.export.title}</h3>
+          <p>{data.export.text}</p>
+          <ExportDataButton locale={locale} copy={data.export} />
+        </div>
+        <div className="space-y-3 rounded-xl border border-red-800/60 bg-card p-5 text-card-foreground dark:border-red-300/60">
+          <h3 className="font-display text-lg font-semibold">{data.erase.title}</h3>
+          <DeleteAccount locale={locale} email={user.email} copy={data.erase} />
+        </div>
       </section>
     </div>
   );

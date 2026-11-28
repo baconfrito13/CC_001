@@ -17,8 +17,6 @@ export interface AccountCopy {
     text: string;
     open: string;
     opening: string;
-    /** Shown on the project page of the sample, so nobody mistakes it for their own plan. */
-    badge: string;
     errors: { generic: string; rateLimited: string };
   };
   data: {
@@ -74,7 +72,6 @@ export const accountCopy: Record<Locale, AccountCopy> = {
       text: "Abra um projeto de exemplo já medido: uma folha sintética com 8 grupos para rever, atribuir ao mapa de quantidades e exportar para Excel. Não gasta nenhuma folha da sua conta.",
       open: "Abrir projeto de exemplo",
       opening: "A abrir o exemplo…",
-      badge: "Projeto de exemplo (planta sintética, não gasta folhas)",
       errors: {
         generic: "Não foi possível abrir o exemplo. Tente novamente.",
         rateLimited: "Pediu o exemplo muitas vezes. Tente novamente daqui a pouco.",
@@ -136,7 +133,6 @@ export const accountCopy: Record<Locale, AccountCopy> = {
       text: "Open a sample project that is already measured: a synthetic sheet with 8 groups to review, assign to the quantity map and export to Excel. It does not use any of your sheets.",
       open: "Open the sample project",
       opening: "Opening the sample…",
-      badge: "Sample project (synthetic plan, uses no sheets)",
       errors: {
         generic: "The sample could not be opened. Please try again.",
         rateLimited: "You asked for the sample too many times. Please try again shortly.",
