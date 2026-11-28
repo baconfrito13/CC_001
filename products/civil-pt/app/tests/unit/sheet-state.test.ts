@@ -19,6 +19,8 @@ const sheet: PublicSheet = {
   needsRecalc: false,
   elementCount: null,
   groupCount: 0,
+  confirmedCount: 0,
+  creditReturned: false,
   dominantShare: null,
 };
 
@@ -31,12 +33,16 @@ describe("reading the sheets the server sends (US-04 criterion 5)", () => {
         status: "ready",
         elementCount: 612,
         groupCount: 5,
+        confirmedCount: 2,
+        creditReturned: true,
         dominantShare: 0.41,
       }),
     ).toMatchObject({
       status: "ready",
       elementCount: 612,
       groupCount: 5,
+      confirmedCount: 2,
+      creditReturned: true,
       dominantShare: 0.41,
     });
     expect(parseSheet({ ...sheet, scaleRatio: null, scaleSource: null })).toMatchObject({
@@ -57,6 +63,9 @@ describe("reading the sheets the server sends (US-04 criterion 5)", () => {
       { ...sheet, id: 7 },
       { ...sheet, needsRecalc: "no" },
       { ...sheet, groupCount: "3" },
+      { ...sheet, confirmedCount: "1" },
+      { ...sheet, creditReturned: "yes" },
+      { ...sheet, confirmedCount: undefined },
       { ...sheet, elementCount: "many" },
       { ...sheet, dominantShare: Number.NaN },
       { ...sheet, scaleSource: "guessed" },
@@ -104,6 +113,8 @@ describe("reading the sheets the server sends (US-04 criterion 5)", () => {
       needsRecalc: false,
       elementCount: 3,
       groupCount: 3,
+      confirmedCount: 1,
+      creditReturned: false,
       dominantShare: 0.33,
     };
     expect(applyProgress(onScreen, fromServer)).toEqual({
@@ -112,6 +123,8 @@ describe("reading the sheets the server sends (US-04 criterion 5)", () => {
       needsRecalc: false,
       elementCount: 3,
       groupCount: 3,
+      confirmedCount: 1,
+      creditReturned: false,
       dominantShare: 0.33,
     });
   });

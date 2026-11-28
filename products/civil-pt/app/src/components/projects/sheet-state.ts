@@ -34,7 +34,17 @@ const numberOrNull = (value: unknown): number | null | undefined =>
 /** One sheet of a response, or null when it is not one. */
 export function parseSheet(value: unknown): PublicSheet | null {
   if (!isRecord(value)) return null;
-  const { id, pageNo, widthPt, heightPt, status, needsRecalc, groupCount } = value;
+  const {
+    id,
+    pageNo,
+    widthPt,
+    heightPt,
+    status,
+    needsRecalc,
+    groupCount,
+    confirmedCount,
+    creditReturned,
+  } = value;
   const scaleRatio = numberOrNull(value.scaleRatio);
   const elementCount = numberOrNull(value.elementCount);
   const dominantShare = numberOrNull(value.dominantShare);
@@ -48,6 +58,8 @@ export function parseSheet(value: unknown): PublicSheet | null {
     !STATUSES.has(status) ||
     typeof needsRecalc !== "boolean" ||
     typeof groupCount !== "number" ||
+    typeof confirmedCount !== "number" ||
+    typeof creditReturned !== "boolean" ||
     scaleRatio === undefined ||
     elementCount === undefined ||
     dominantShare === undefined ||
@@ -66,6 +78,8 @@ export function parseSheet(value: unknown): PublicSheet | null {
     needsRecalc,
     elementCount,
     groupCount,
+    confirmedCount,
+    creditReturned,
     dominantShare,
   };
 }
@@ -94,6 +108,8 @@ export function applyProgress(current: PublicSheet, fresh: PublicSheet): PublicS
     needsRecalc: fresh.needsRecalc,
     elementCount: fresh.elementCount,
     groupCount: fresh.groupCount,
+    confirmedCount: fresh.confirmedCount,
+    creditReturned: fresh.creditReturned,
     dominantShare: fresh.dominantShare,
   };
 }

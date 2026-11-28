@@ -34,6 +34,21 @@ export async function GET(request: Request) {
     );
   }
 
+  // `?activated=<email>`: when that account was activated (US-05 criteria 3 and 4), if ever.
+  const activatedOf = new URL(request.url).searchParams.get("activated");
+  if (activatedOf !== null) {
+    const store = await getDataStore();
+    const user = isMemoryDataStore(store)
+      ? store.directory.findByEmail(activatedOf)
+      : undefined;
+    if (!(isMemoryDataStore(store) && user)) return problem(404, "not_found");
+    const at = store.review.activatedAt(user.id);
+    return Response.json(
+      { activated: at !== undefined, at: at?.toISOString() ?? null },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const storage = await getObjectStorage();
   if (!isMemoryObjectStorage(storage)) return problem(404, "not_found");
 

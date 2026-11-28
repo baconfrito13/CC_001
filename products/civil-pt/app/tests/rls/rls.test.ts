@@ -152,6 +152,11 @@ const SERVICE_FUNCTIONS = [
   "queue_depth",
   "list_sheet_groups",
   "ledger_quota_state",
+  // slice S-05: the review
+  "set_group_review",
+  "answer_trust",
+  "get_trust_answer",
+  "return_sheet",
 ];
 
 let db: PGlite;
@@ -545,6 +550,64 @@ describe("SR-01: what an owner may still do (positive controls)", () => {
     );
     expect(takeover.ok).toBe(false);
     expect(errorOf(takeover)).toMatch(/permission denied/);
+  });
+
+  it("US-05.4: nobody can make their own project the sample one (only the server does)", async () => {
+    const insert = await attempt(
+      "authenticated",
+      ANA,
+      "insert into public.projects (user_id, name, is_sample) values ($1, 'Falso', true)",
+      [ANA],
+    );
+    expect(insert.ok).toBe(false);
+    expect(errorOf(insert)).toMatch(/permission denied/);
+    const update = await attempt(
+      "authenticated",
+      ANA,
+      "update public.projects set is_sample = true where id = $1",
+      [ANA_PROJECT_1],
+    );
+    expect(update.ok).toBe(false);
+    expect(errorOf(update)).toMatch(/permission denied/);
+    const flagged = await db.query<{ n: string }>(
+      "select count(*)::text as n from public.projects where is_sample",
+    );
+    expect(flagged.rows[0]?.n).toBe("0");
+  });
+
+  it("US-05.2: the owner may change a group's review state, never its quantity", async () => {
+    const group = (
+      await db.query<{ id: string }>(
+        "select id from public.sheet_groups where user_id = $1 limit 1",
+        [ANA],
+      )
+    ).rows[0]?.id;
+    const state = await attempt(
+      "authenticated",
+      ANA,
+      "update public.sheet_groups set review_state = 'rejected' where id = $1",
+      [group],
+    );
+    expect(state.ok && state.affected).toBe(1);
+    const quantity = await attempt(
+      "authenticated",
+      ANA,
+      "update public.sheet_groups set area_m2 = 1 where id = $1",
+      [group],
+    );
+    expect(quantity.ok).toBe(false);
+    expect(errorOf(quantity)).toMatch(/permission denied/);
+  });
+
+  it("US-05: one trust question per sheet is enforced by the table, not only by the function", async () => {
+    // ANA_SHEET already has an answer (inserted in beforeAll): a second one cannot be added.
+    await expect(
+      db.query(
+        `insert into public.trust_checks (sheet_id, user_id, answer, confirmed_groups)
+         values ($1, $2, 'no', 3)`,
+        [ANA_SHEET, ANA],
+      ),
+    ).rejects.toThrow(/duplicate key|unique/);
   });
 
   it("A cannot plant a map node in B's project or under B's node, whoever it claims to belong to", async () => {

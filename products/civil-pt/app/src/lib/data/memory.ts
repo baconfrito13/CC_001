@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { trialEmailHash } from "@/lib/core/email";
 import { MemoryProcessing } from "./memory-processing";
+import { MemoryReview } from "./memory-review";
 import { MemoryUserDirectory, MemoryWorkspace } from "./memory-workspace";
 import {
   ATTEMPT_LOCK_SECONDS,
@@ -377,6 +378,7 @@ export class MemoryDataStore implements DataStore {
   readonly directory = new MemoryUserDirectory();
   readonly workspace: MemoryWorkspace = new MemoryWorkspace(this.directory);
   readonly processing: MemoryProcessing;
+  readonly review: MemoryReview;
   private readonly users = new Map<string, { frozen: boolean }>();
   /** Sheets registered only for the ledger tests (no project or document behind them). */
   private readonly registeredSheets = new Map<string, { userId: string }>();
@@ -392,6 +394,7 @@ export class MemoryDataStore implements DataStore {
       },
     });
     this.processing = new MemoryProcessing(this.workspace, this.ledger);
+    this.review = new MemoryReview(this.workspace, this.ledger);
   }
 
   async ping(): Promise<void> {}

@@ -47,6 +47,9 @@ export const PROCESSING_FAILURES = [
 ] as const;
 export type ProcessingFailure = (typeof PROCESSING_FAILURES)[number];
 
+const groupType = z.enum(["area", "length"]);
+const groupUnit = z.enum(["m2", "m"]);
+
 export const EVENT_DICTIONARY = {
   signup_started: z.strictObject({ locale }),
   signup_completed: z.strictObject({ method: z.enum(["code", "link"]), locale }),
@@ -82,6 +85,20 @@ export const EVENT_DICTIONARY = {
     dominant_share_bucket: shareBucket,
   }),
   quota_reached: z.strictObject({ kind: z.enum(["trial", "subscription", "pass"]) }),
+  // Review (slice S-05, PRD section 9). `type` is what the group measures, `unit` the unit of
+  // its quantity; the review is the server's: it is the one that knows the state really changed.
+  group_confirmed: z.strictObject({ type: groupType, unit: groupUnit }),
+  group_rejected: z.strictObject({ type: groupType, unit: groupUnit }),
+  trust_check_answered: z.strictObject({
+    answer: z.enum(["yes", "almost", "no"]),
+    sample: z.boolean(),
+  }),
+  // Only a real sheet can activate (US-05 criterion 4): `sample` is always false here.
+  activation_reached: z.strictObject({
+    seconds_since_upload: z.number().int().nonnegative(),
+    sample: z.literal(false),
+  }),
+  sheet_credit_returned: z.strictObject({ reason: z.enum(["not_working"]) }),
 } as const;
 
 export type EventName = keyof typeof EVENT_DICTIONARY;

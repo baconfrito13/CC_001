@@ -28,6 +28,8 @@ interface ProjectRow {
   userId: string;
   name: string;
   createdAt: Date;
+  /** The sample project of US-11: trust answers there never activate the account. */
+  isSample?: boolean;
 }
 
 interface DocumentRow {
@@ -43,10 +45,10 @@ interface DocumentRow {
 }
 
 /**
- * A stored sheet: what `SheetRecord` shows plus what only the server needs. `groupCount` is not
- * stored: it is the number of group rows, like the SQL `sheet_json`.
+ * A stored sheet: what `SheetRecord` shows plus what only the server needs. `groupCount` and
+ * `confirmedCount` are not stored: they count the group rows, like the SQL `sheet_json`.
  */
-interface SheetRow extends Omit<SheetRecord, "groupCount"> {
+interface SheetRow extends Omit<SheetRecord, "groupCount" | "confirmedCount"> {
   userId: string;
   createdAt: Date;
   styleCount: number | null;
@@ -76,13 +78,19 @@ export type SheetSeed = Pick<
   Partial<
     Pick<
       SheetRow,
-      "needsRecalc" | "elementCount" | "styleCount" | "dominantShare" | "processedAt"
+      | "needsRecalc"
+      | "elementCount"
+      | "styleCount"
+      | "dominantShare"
+      | "processedAt"
+      | "creditReturned"
     >
   >;
 
 export function newSheetRow(seed: SheetSeed): SheetRow {
   return {
     needsRecalc: false,
+    creditReturned: false,
     elementCount: null,
     styleCount: null,
     dominantShare: null,
@@ -154,6 +162,10 @@ export class MemoryWorkspace implements Workspace {
       needsRecalc: row.needsRecalc,
       elementCount: row.elementCount,
       groupCount: this.groups.get(row.id)?.length ?? 0,
+      confirmedCount:
+        this.groups.get(row.id)?.filter((group) => group.reviewState === "confirmed")
+          .length ?? 0,
+      creditReturned: row.creditReturned,
       dominantShare: row.dominantShare,
     };
   }
@@ -446,8 +458,33 @@ export class MemoryWorkspace implements Workspace {
   replaceGroups(sheetId: string, groups: readonly NewSheetGroup[]): void {
     this.groups.set(
       sheetId,
-      groups.map((group) => ({ ...group, reviewState: "pending" as const })),
+      groups.map((group) => ({
+        ...group,
+        id: randomUUID(),
+        reviewState: "pending" as const,
+      })),
     );
+  }
+
+  /** The live group rows of a sheet: the review (memory-review.ts) changes their state in place. */
+  groupRows(sheetId: string): SheetGroupRecord[] {
+    return this.groups.get(sheetId) ?? [];
+  }
+
+  projectRow(projectId: string): ProjectRow | undefined {
+    return this.projects.get(projectId);
+  }
+
+  documentCreatedAt(documentId: string): Date | undefined {
+    return this.documents.get(documentId)?.createdAt;
+  }
+
+  /** Test mode: make a project the sample one (US-11 will create it that way). */
+  markSample(projectId: string): boolean {
+    const row = this.projects.get(projectId);
+    if (!row) return false;
+    row.isSample = true;
+    return true;
   }
 
   // Test and demo support (the SQL side gets this from the seed and from `auth.users`).

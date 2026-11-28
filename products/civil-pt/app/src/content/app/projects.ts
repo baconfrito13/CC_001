@@ -79,6 +79,8 @@ export interface ProjectsCopy {
     /** The button on a sheet that was processed before: free (US-08 criterion 7). */
     again: string;
     againHint: string;
+    /** A sheet given back to its lot is charged again when processed again. */
+    againReturnedHint: string;
     needsScale: string;
     sending: string;
     /** "3 groups · 612 elements" under a processed sheet. */
@@ -87,6 +89,12 @@ export interface ProjectsCopy {
     elements: string;
     elementsOne: string;
     recalcHint: string;
+    /** The link from a processed sheet to its review (US-05). */
+    review: string;
+    /** "2 de 3 confirmados" on a processed sheet's card. */
+    reviewProgress: string;
+    /** The mark of a sheet given back to its lot (US-05 criterion 7). */
+    creditReturned: string;
     status: {
       uploaded: string;
       queued: string;
@@ -190,6 +198,11 @@ const pt: ProjectsCopy = {
     button: "Processar",
     again: "Processar de novo",
     againHint: "Voltar a processar não gasta mais folhas.",
+    againReturnedHint:
+      "Esta folha foi devolvida ao saldo: processá-la de novo gasta uma folha.",
+    review: "Rever grupos",
+    reviewProgress: "{confirmed} de {total} confirmados",
+    creditReturned: "Sem grupos válidos",
     needsScale: "Escolha a escala para poder processar.",
     sending: "A enviar…",
     groups: "{n} grupos",
@@ -305,6 +318,11 @@ const en: ProjectsCopy = {
     button: "Process",
     again: "Process again",
     againHint: "Processing again does not use more sheets.",
+    againReturnedHint:
+      "This sheet was given back to your balance: processing it again uses one sheet.",
+    review: "Review groups",
+    reviewProgress: "{confirmed} of {total} confirmed",
+    creditReturned: "No valid groups",
     needsScale: "Choose the scale to be able to process.",
     sending: "Sending…",
     groups: "{n} groups",

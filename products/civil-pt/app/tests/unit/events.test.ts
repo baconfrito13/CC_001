@@ -187,3 +187,46 @@ describe("processing events (US-04, US-08; PRD section 9)", () => {
     expect(memory.events).toHaveLength(7);
   });
 });
+
+describe("the review events (slice S-05, PRD section 9)", () => {
+  const record = () => {
+    const memory = new MemoryEventSink();
+    const invalid: string[] = [];
+    const tracker = createTracker([memory], { onInvalid: (name) => invalid.push(name) });
+    return { memory, invalid, tracker };
+  };
+
+  it("US-05: accepts the events of the review with the properties of the dictionary", () => {
+    const { memory, invalid, tracker } = record();
+    tracker.track("group_confirmed", { type: "area", unit: "m2" });
+    tracker.track("group_rejected", { type: "length", unit: "m" });
+    tracker.track("trust_check_answered", { answer: "almost", sample: false });
+    tracker.track("activation_reached", { seconds_since_upload: 312, sample: false });
+    tracker.track("sheet_credit_returned", { reason: "not_working" });
+    expect(invalid).toEqual([]);
+    expect(memory.events.map((event) => event.name)).toEqual([
+      "group_confirmed",
+      "group_rejected",
+      "trust_check_answered",
+      "activation_reached",
+      "sheet_credit_returned",
+    ]);
+  });
+
+  it("US-05.4: an activation can never be a sample one, and nothing else is accepted in the review events", () => {
+    const { memory, invalid, tracker } = record();
+    // reason: the point of the test is to pass values the types forbid
+    const loose = tracker.track as (name: string, props: unknown) => void;
+    loose("activation_reached", { seconds_since_upload: 5, sample: true });
+    loose("activation_reached", { seconds_since_upload: -1, sample: false });
+    loose("activation_reached", { seconds_since_upload: 5.5, sample: false });
+    loose("trust_check_answered", { answer: "maybe", sample: false });
+    loose("trust_check_answered", { answer: "yes" });
+    loose("group_confirmed", { type: "area", unit: "m2", group: "Pavimento" });
+    loose("group_confirmed", { type: "volume", unit: "m3" });
+    loose("group_rejected", { type: "area", unit: "ana@empresa-exemplo.pt" });
+    loose("sheet_credit_returned", { reason: "free text from the customer" });
+    expect(memory.events).toEqual([]);
+    expect(invalid).toHaveLength(9);
+  });
+});

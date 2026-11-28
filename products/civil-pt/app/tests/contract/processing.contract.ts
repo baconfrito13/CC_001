@@ -4,7 +4,7 @@ import type { FinishInput, NewSheet, NewSheetGroup } from "@/lib/data/types";
 import type { Harness } from "./harness";
 import { days, minutes, T0 } from "./ledger.contract";
 
-const page = (pageNo: number, overrides: Partial<NewSheet> = {}): NewSheet => ({
+export const page = (pageNo: number, overrides: Partial<NewSheet> = {}): NewSheet => ({
   pageNo,
   widthPt: 1683.78,
   heightPt: 1190.55,
@@ -13,7 +13,7 @@ const page = (pageNo: number, overrides: Partial<NewSheet> = {}): NewSheet => ({
   ...overrides,
 });
 
-const group = (overrides: Partial<NewSheetGroup> = {}): NewSheetGroup => ({
+export const group = (overrides: Partial<NewSheetGroup> = {}): NewSheetGroup => ({
   styleKey: "#ff0000|-|0.35|@0",
   kind: "area",
   stroke: "#ff0000",
@@ -27,7 +27,7 @@ const group = (overrides: Partial<NewSheetGroup> = {}): NewSheetGroup => ({
   ...overrides,
 });
 
-const lineGroup = (overrides: Partial<NewSheetGroup> = {}): NewSheetGroup =>
+export const lineGroup = (overrides: Partial<NewSheetGroup> = {}): NewSheetGroup =>
   group({
     styleKey: "#0000ff|-|0.5|@0",
     kind: "length",
@@ -45,7 +45,7 @@ const lineGroup = (overrides: Partial<NewSheetGroup> = {}): NewSheetGroup =>
  * `npm run test:pg`, a real Postgres), which keeps test mode honest about the ledger.
  */
 /** Fresh harness per group of scenarios: the queue is global, so groups must not share it. */
-function inOwnHarness(
+export function inOwnHarness(
   title: string,
   create: () => Promise<Harness>,
   define: (world: World) => void,
@@ -62,9 +62,9 @@ function inOwnHarness(
   });
 }
 
-type World = ReturnType<typeof worldOf>;
+export type World = ReturnType<typeof worldOf>;
 
-function worldOf(get: () => Harness) {
+export function worldOf(get: () => Harness) {
   const h = () => get();
   const queue = () => h().store.processing;
   const ws = () => h().store.workspace;

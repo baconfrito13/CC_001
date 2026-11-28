@@ -186,6 +186,10 @@ export interface SheetRecord {
   elementCount: number | null;
   /** Groups the last successful processing produced (0 until then). */
   groupCount: number;
+  /** How many of those groups the person confirmed (US-05). */
+  confirmedCount: number;
+  /** The person gave the sheet back to its lot: "sem grupos válidos" (US-05 criterion 7). */
+  creditReturned: boolean;
   /** Share of the elements in the commonest style, 0 to 1 (US-04 criterion 6). */
   dominantShare: number | null;
 }
@@ -305,8 +309,12 @@ export interface Workspace {
 // Processing queue (slice S-04, US-04 criteria 4 and 5, US-08 criteria 5 to 7)
 // ---------------------------------------------------------------------------------------
 
+export type ReviewState = "pending" | "confirmed" | "rejected";
+
 /** What the engine measured for one group (one style, one kind). Quantities in metres. */
 export interface SheetGroupRecord {
+  /** The row's id: the review actions name the group by it. */
+  id: string;
   styleKey: string;
   kind: "area" | "length";
   stroke: string | null;
@@ -317,10 +325,10 @@ export interface SheetGroupRecord {
   areaM2: number | null;
   perimeterM: number | null;
   lengthM: number | null;
-  reviewState: "pending" | "confirmed" | "rejected";
+  reviewState: ReviewState;
 }
 
-export type NewSheetGroup = Omit<SheetGroupRecord, "reviewState">;
+export type NewSheetGroup = Omit<SheetGroupRecord, "id" | "reviewState">;
 
 export type SubmitSheetResult =
   | {
@@ -399,6 +407,89 @@ export interface ProcessingQueue {
   depth(): Promise<QueueDepth>;
 }
 
+// ---------------------------------------------------------------------------------------
+// Review (slice S-05, US-05): accepting groups, the trust question and giving a sheet back
+// ---------------------------------------------------------------------------------------
+
+export type TrustAnswer = "yes" | "almost" | "no";
+
+/** Confirmed groups an account needs on a real sheet to be activated (PRD section 9). */
+export const ACTIVATION_GROUPS = 3;
+
+export type SetGroupReviewResult =
+  | {
+      ok: true;
+      /** False when the group already had that state (no event is recorded for it). */
+      changed: boolean;
+      previous: ReviewState;
+      group: SheetGroupRecord;
+      /** Groups of the sheet in the state `confirmed` now, and all its groups. */
+      confirmed: number;
+      total: number;
+    }
+  | {
+      ok: false;
+      /** `not_reviewable`: the sheet is not `ready` any more, or it was given back. */
+      reason: "not_found" | "not_reviewable";
+    };
+
+export type AnswerTrustResult =
+  | {
+      ok: true;
+      /** The project is the sample one: the answer is recorded but never activates. */
+      sample: boolean;
+      /** Confirmed groups the server counted when the answer arrived. */
+      confirmedGroups: number;
+      /** This answer activated the account (the first one ever, on a real sheet). */
+      activated: boolean;
+      secondsSinceUpload: number;
+    }
+  | { ok: false; reason: "not_found" | "not_ready" }
+  | { ok: false; reason: "already_answered"; answer: TrustAnswer };
+
+export type ReturnSheetResult =
+  | { ok: true; already: boolean }
+  | {
+      ok: false;
+      /** `has_confirmed`: a confirmed group means the sheet worked. `not_charged`: nothing to give back. */
+      reason:
+        | "not_found"
+        | "not_ready"
+        | "has_confirmed"
+        | "return_limit"
+        | "not_charged";
+    };
+
+/**
+ * The review of a processed sheet. Like the rest of the store, every method takes the user it
+ * acts for and answers "not found" for rows that belong to somebody else.
+ */
+export interface Review {
+  /** Accept, reject or reset one group; the quantity itself is never touched (US-05.2). */
+  setGroupState(input: {
+    userId: string;
+    sheetId: string;
+    groupId: string;
+    state: ReviewState;
+    now: Date;
+  }): Promise<SetGroupReviewResult>;
+  /** Record the trust question once per sheet; activates the account when the rules say so. */
+  answerTrust(input: {
+    userId: string;
+    sheetId: string;
+    answer: TrustAnswer;
+    now: Date;
+  }): Promise<AnswerTrustResult>;
+  /** The answer already given for this sheet, if any. */
+  trustAnswer(input: { userId: string; sheetId: string }): Promise<TrustAnswer | null>;
+  /** Give the sheet back to its lot: only when no group was confirmed (US-05.7). */
+  returnSheet(input: {
+    userId: string;
+    sheetId: string;
+    now: Date;
+  }): Promise<ReturnSheetResult>;
+}
+
 export interface DataStore {
   readonly name: "memory" | "supabase";
   /** Throws when the store cannot answer: the health check turns that into a 503. */
@@ -407,6 +498,7 @@ export interface DataStore {
   readonly security: SecurityStore;
   readonly workspace: Workspace;
   readonly processing: ProcessingQueue;
+  readonly review: Review;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -591,6 +683,8 @@ const sheetJson = z.object({
   element_count: z.number().int().nonnegative().nullable(),
   dominant_share: z.number().min(0).max(1).nullable(),
   group_count: z.number().int().nonnegative(),
+  confirmed_count: z.number().int().nonnegative(),
+  credit_returned: z.boolean(),
 });
 
 const toSheet = (r: z.output<typeof sheetJson>): SheetRecord => ({
@@ -606,6 +700,8 @@ const toSheet = (r: z.output<typeof sheetJson>): SheetRecord => ({
   needsRecalc: r.needs_recalc,
   elementCount: r.element_count,
   groupCount: r.group_count,
+  confirmedCount: r.confirmed_count,
+  creditReturned: r.credit_returned,
   dominantShare: r.dominant_share,
 });
 
@@ -802,34 +898,116 @@ export const queueDepthSchema = z.object({
   processing: z.number().int().nonnegative(),
 });
 
-export const sheetGroupsSchema = z.array(
+const reviewState = z.enum(["pending", "confirmed", "rejected"]);
+
+const groupJson = z.object({
+  id,
+  style_key: z.string(),
+  kind: z.enum(["area", "length"]),
+  stroke: z.string().nullable(),
+  fill: z.string().nullable(),
+  line_width_pt: z.number().nullable(),
+  dash: z.string().nullable(),
+  element_count: z.number().int().nonnegative(),
+  area_m2: z.number().nullable(),
+  perimeter_m: z.number().nullable(),
+  length_m: z.number().nullable(),
+  review_state: reviewState,
+});
+
+const toGroup = (r: z.output<typeof groupJson>): SheetGroupRecord => ({
+  id: r.id,
+  styleKey: r.style_key,
+  kind: r.kind,
+  stroke: r.stroke,
+  fill: r.fill,
+  lineWidthPt: r.line_width_pt,
+  dash: r.dash,
+  elementCount: r.element_count,
+  areaM2: r.area_m2,
+  perimeterM: r.perimeter_m,
+  lengthM: r.length_m,
+  reviewState: r.review_state,
+});
+
+export const sheetGroupsSchema = z.array(groupJson.transform(toGroup));
+
+// Review (slice S-05)
+
+export const setGroupReviewSchema = z.union([
   z
     .object({
-      style_key: z.string(),
-      kind: z.enum(["area", "length"]),
-      stroke: z.string().nullable(),
-      fill: z.string().nullable(),
-      line_width_pt: z.number().nullable(),
-      dash: z.string().nullable(),
-      element_count: z.number().int().nonnegative(),
-      area_m2: z.number().nullable(),
-      perimeter_m: z.number().nullable(),
-      length_m: z.number().nullable(),
-      review_state: z.enum(["pending", "confirmed", "rejected"]),
+      ok: z.literal(true),
+      changed: z.boolean(),
+      previous: reviewState,
+      group: groupJson,
+      confirmed: z.number().int().nonnegative(),
+      total: z.number().int().nonnegative(),
     })
     .transform(
-      (r): SheetGroupRecord => ({
-        styleKey: r.style_key,
-        kind: r.kind,
-        stroke: r.stroke,
-        fill: r.fill,
-        lineWidthPt: r.line_width_pt,
-        dash: r.dash,
-        elementCount: r.element_count,
-        areaM2: r.area_m2,
-        perimeterM: r.perimeter_m,
-        lengthM: r.length_m,
-        reviewState: r.review_state,
+      (r): SetGroupReviewResult => ({
+        ok: true,
+        changed: r.changed,
+        previous: r.previous,
+        group: toGroup(r.group),
+        confirmed: r.confirmed,
+        total: r.total,
       }),
     ),
-);
+  z
+    .object({ ok: z.literal(false), reason: z.enum(["not_found", "not_reviewable"]) })
+    .transform((r): SetGroupReviewResult => r),
+]);
+
+const trustAnswer = z.enum(["yes", "almost", "no"]);
+
+export const answerTrustSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      sample: z.boolean(),
+      confirmed_groups: z.number().int().nonnegative(),
+      activated: z.boolean(),
+      seconds_since_upload: z.number().int().nonnegative(),
+    })
+    .transform(
+      (r): AnswerTrustResult => ({
+        ok: true,
+        sample: r.sample,
+        confirmedGroups: r.confirmed_groups,
+        activated: r.activated,
+        secondsSinceUpload: r.seconds_since_upload,
+      }),
+    ),
+  z
+    .object({ ok: z.literal(false), reason: z.enum(["not_found", "not_ready"]) })
+    .transform((r): AnswerTrustResult => r),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.literal("already_answered"),
+      answer: trustAnswer,
+    })
+    .transform((r): AnswerTrustResult => r),
+]);
+
+/** `null` is "not answered yet": the SQL function answers SQL null when there is no row. */
+export const trustAnswerSchema = trustAnswer.nullable();
+
+export const returnSheetSchema = z.union([
+  z
+    .object({ ok: z.literal(true), already: z.boolean() })
+    .transform((r): ReturnSheetResult => r),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.enum([
+        "not_found",
+        "not_ready",
+        "has_confirmed",
+        "return_limit",
+        "not_charged",
+      ]),
+    })
+    .transform((r): ReturnSheetResult => r),
+]);

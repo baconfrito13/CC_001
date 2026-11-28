@@ -1,8 +1,10 @@
 import { createSqlHarness } from "./harness";
 import { defineStoreContract } from "./ledger.contract";
 import { defineProcessingContract } from "./processing.contract";
+import { defineReviewContract } from "./review.contract";
 import { defineWorkspaceContract } from "./workspace.contract";
 
 defineStoreContract("sql (supabase migration on PGlite)", () => createSqlHarness());
 defineWorkspaceContract("sql (supabase migration on PGlite)", () => createSqlHarness());
 defineProcessingContract("sql (supabase migration on PGlite)", () => createSqlHarness());
+defineReviewContract("sql (supabase migration on PGlite)", () => createSqlHarness());

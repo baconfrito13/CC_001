@@ -52,6 +52,7 @@ export function SheetCard({
   copy,
   intl,
   pricingHref,
+  reviewHref,
   onSheetChange,
 }: {
   sheet: PublicSheet;
@@ -63,6 +64,8 @@ export function SheetCard({
   intl: string;
   /** Where "see the Passes and plans" goes (US-08 criteria 5 and 6). */
   pricingHref: string;
+  /** The review page of this sheet (US-05). */
+  reviewHref: string;
   onSheetChange: (sheet: PublicSheet) => void;
 }) {
   const [sending, setSending] = useState(false);
@@ -97,6 +100,8 @@ export function SheetCard({
           needsRecalc: answered.needsRecalc,
           elementCount: answered.elementCount,
           groupCount: answered.groupCount,
+          confirmedCount: answered.confirmedCount,
+          creditReturned: answered.creditReturned,
           dominantShare: answered.dominantShare,
         });
       } else {
@@ -141,9 +146,11 @@ export function SheetCard({
     ? copy.process.needsScale
     : processed && sheet.needsRecalc
       ? copy.process.recalcHint
-      : processed
-        ? copy.process.againHint
-        : "";
+      : processed && sheet.creditReturned
+        ? copy.process.againReturnedHint
+        : processed
+          ? copy.process.againHint
+          : "";
 
   return (
     <li
@@ -219,9 +226,33 @@ export function SheetCard({
       </div>
 
       {processed ? (
-        <p className="text-sm font-medium" data-testid="sheet-result">
-          {groups} · {elements}
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm font-medium" data-testid="sheet-result">
+            {groups} · {elements}
+          </p>
+          {sheet.creditReturned ? (
+            <p className="text-sm font-medium" data-testid="sheet-returned">
+              {copy.process.creditReturned}
+            </p>
+          ) : sheet.groupCount > 0 ? (
+            <p
+              className="text-sm text-muted-foreground"
+              data-testid="sheet-review-progress"
+            >
+              {fill(copy.process.reviewProgress, {
+                confirmed: sheet.confirmedCount,
+                total: sheet.groupCount,
+              })}
+            </p>
+          ) : null}
+          <Link
+            href={reviewHref}
+            data-testid="sheet-review-link"
+            className={`${button.secondary} w-full`}
+          >
+            {copy.process.review}
+          </Link>
+        </div>
       ) : null}
 
       {outcome ? (

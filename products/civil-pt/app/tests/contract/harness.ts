@@ -21,6 +21,10 @@ export interface Harness {
   newSheet(userId: string): Promise<string>;
   newPurchase(userId: string): Promise<string>;
   setFrozen(userId: string, frozen: boolean): Promise<void>;
+  /** Make a project the sample one (what US-11 will do when it creates it). */
+  markSample(projectId: string): Promise<void>;
+  /** When the account was activated (`profiles.activated_at`), or null. */
+  activatedAt(userId: string): Promise<Date | null>;
   deleteSheet(sheetId: string): Promise<void>;
   close(): Promise<void>;
 }
@@ -48,6 +52,12 @@ export function createMemoryHarness(): Harness {
     },
     async setFrozen(userId, frozen) {
       store.setFrozen(userId, frozen);
+    },
+    async markSample(projectId) {
+      store.workspace.markSample(projectId);
+    },
+    async activatedAt(userId) {
+      return store.review.activatedAt(userId) ?? null;
     },
     async deleteSheet(sheetId) {
       store.removeSheet(sheetId);
@@ -116,6 +126,19 @@ export async function createSqlHarness(
         userId,
         frozen,
       ]);
+    },
+    async markSample(projectId) {
+      await db.query("update public.projects set is_sample = true where id = $1", [
+        projectId,
+      ]);
+    },
+    async activatedAt(userId) {
+      const result = await db.query<{ activated_at: Date | string | null }>(
+        "select activated_at from public.profiles where id = $1",
+        [userId],
+      );
+      const value = result.rows[0]?.activated_at;
+      return value ? new Date(value) : null;
     },
     async deleteSheet(sheetId) {
       await db.query("delete from public.sheets where id = $1", [sheetId]);

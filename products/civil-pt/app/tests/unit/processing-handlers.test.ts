@@ -322,6 +322,8 @@ describe("GET /api/projects/:id/sheets", () => {
     expect(text).not.toContain("storage");
     expect(text).not.toContain(user);
     expect(Object.keys(JSON.parse(text).sheets[0]).sort()).toEqual([
+      "confirmedCount",
+      "creditReturned",
       "dominantShare",
       "elementCount",
       "groupCount",

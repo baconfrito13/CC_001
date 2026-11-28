@@ -95,6 +95,7 @@ export async function loadDemoData(
     store.workspace.seedGroups(
       sheet.id,
       groups.map((group) => ({
+        id: group.id,
         styleKey: group.styleKey,
         kind: group.kind,
         stroke: group.stroke,

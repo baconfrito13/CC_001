@@ -3,25 +3,9 @@
  * native binary in the function, and the same renderer as the review screen of slice S-05).
  *
  * The PDF is read from a short-lived signed URL, never through the application. pdf.js runs its
- * parser in a Web Worker (`worker-src 'self' blob:` in the CSP). The library is loaded on first
- * use so the sign-in and landing pages never download it.
+ * parser in a Web Worker (`worker-src 'self' blob:` in the CSP).
  */
-
-type PdfJs = typeof import("pdfjs-dist");
-
-let loading: Promise<PdfJs> | undefined;
-
-function loadPdfJs(): Promise<PdfJs> {
-  loading ??= import("pdfjs-dist").then((library) => {
-    // The bundler copies the worker next to the page and gives back its address.
-    library.GlobalWorkerOptions.workerSrc = new URL(
-      "pdfjs-dist/build/pdf.worker.min.mjs",
-      import.meta.url,
-    ).toString();
-    return library;
-  });
-  return loading;
-}
+import { loadPdfJs, type PdfJs } from "./pdfjs";
 
 export interface ThumbnailRequest {
   /** Signed download URL of the PDF. */

@@ -2,11 +2,18 @@ import { randomInt, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
 import { Content, MM, PdfBuilder } from "../../fixtures/pdf-builder";
-import { poorStyleSheet38k, rasterOnly } from "../../fixtures/sheets";
+import {
+  bigSheet,
+  evenSheet50k,
+  PENS,
+  poorStyleSheet38k,
+  rasterOnly,
+} from "../../fixtures/sheets";
 import { authCopy } from "../../src/content/app/auth";
 import { projectsCopy } from "../../src/content/app/projects";
+import { reviewCopy } from "../../src/content/app/review";
 
-export const T = { auth: authCopy, projects: projectsCopy } as const;
+export const T = { auth: authCopy, projects: projectsCopy, review: reviewCopy } as const;
 
 // One client address per test: the sign-in limits (3 new accounts per address per day, 20 codes
 // an hour) are per address, and every test runs from the same machine. The random part keeps a
@@ -254,4 +261,105 @@ export async function seriousViolations(page: Page) {
   return violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target.join(" ")) }));
+}
+
+// ---- Reviewing a sheet (slice S-05) --------------------------------------------------------
+
+/** 600 elements in the 6 pens of the fixtures: 12 groups (6 areas and 6 lines), the sheet of US-05.1. */
+export const twelveGroupPlan = (): Buffer =>
+  Buffer.from(bigSheet({ elements: 600, seed: 3, penOf: (i) => i % PENS.length }));
+
+/** 50 000 elements in 12 groups: the sheet of US-05.6. */
+export const plan50k = (): Buffer => Buffer.from(evenSheet50k());
+
+const sameOrigin = (page: Page) =>
+  new URL(page.url() === "about:blank" ? "http://localhost:3100" : page.url()).origin;
+
+/**
+ * A new account with a project holding `bytes`, every sheet given 1:100 and processed through
+ * the API (the UI of those steps has its own tests), waiting until each is ready. Returns the
+ * sheets in page order and the way to their review pages.
+ */
+export async function processedSheets(
+  page: Page,
+  bytes: Buffer,
+  options: {
+    pages?: number;
+    locale?: "pt" | "en";
+    email?: string;
+    projectName?: string;
+    /** false: upload only, leave the sheets as they are (default: scale them and process them). */
+    process?: boolean;
+  } = {},
+) {
+  const pages = options.pages ?? 1;
+  const locale = options.locale ?? "pt";
+  const email = options.email ?? newEmail();
+  await signInViaApi(page, email, locale);
+  const project = await createProject(page, options.projectName ?? "Moradia T3", locale);
+  await page.goto(project.url);
+  await chooseFile(page, fileOf("planta.pdf", bytes), locale);
+  await expect(page.getByTestId("sheet-card")).toHaveCount(pages, { timeout: 30_000 });
+  const headers = { "content-type": "application/json", origin: sameOrigin(page) };
+  const listed = await sheetStates(page, project.id);
+  const toProcess = options.process ?? true;
+  for (const sheet of toProcess ? listed : []) {
+    const scale = await page.request.put(`/api/sheets/${sheet.id}/scale`, {
+      headers,
+      data: { ratio: 100 },
+    });
+    expect(scale.status()).toBe(200);
+    const queued = await page.request.post(`/api/sheets/${sheet.id}/process`, {
+      headers,
+    });
+    expect([200, 202]).toContain(queued.status());
+  }
+  if (toProcess) {
+    await expect
+      .poll(
+        async () => (await sheetStates(page, project.id)).map((sheet) => sheet.status),
+        {
+          timeout: 60_000,
+          intervals: [500],
+        },
+      )
+      .toEqual(listed.map(() => "ready"));
+  }
+  const sheets = (await sheetStates(page, project.id)).sort(
+    (a, b) => a.pageNo - b.pageNo,
+  );
+  return {
+    email,
+    project,
+    sheets,
+    reviewUrl: (index = 0, where: "pt" | "en" = locale) =>
+      `/${where}/app/folhas/${sheets[index]?.id ?? ""}`,
+    sheetId: (index = 0) => sheets[index]?.id ?? "",
+  };
+}
+
+/** Every WCAG 2.2 AA violation of any impact (the review page's bar is zero, not "no serious"). */
+export async function wcagViolations(page: Page) {
+  const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+  const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+  return violations.map((v) => ({
+    id: v.id,
+    impact: v.impact,
+    nodes: v.nodes.map((n) => n.target.join(" ")),
+  }));
+}
+
+/** Whether the account was activated (`profiles.activated_at`), and when (test mode only). */
+export async function activationOf(page: Page, email: string) {
+  const response = await page.request.get(
+    `/api/dev/state?activated=${encodeURIComponent(email)}`,
+  );
+  expect(response.status(), `activation of ${email}`).toBe(200);
+  return (await response.json()) as { activated: boolean; at: string | null };
+}
+
+/** Make a project the sample one, which US-11 will do itself (test mode only). */
+export async function markSample(page: Page, projectId: string) {
+  const response = await page.request.post("/api/dev/sample", { data: { projectId } });
+  expect(response.status()).toBe(200);
 }

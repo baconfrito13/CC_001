@@ -16,6 +16,10 @@ export interface PublicSheet {
   /** What the last processing found; null/0 until a run measured the sheet. */
   elementCount: number | null;
   groupCount: number;
+  /** How many of those groups the person confirmed on the review page (US-05). */
+  confirmedCount: number;
+  /** The person gave the sheet back to its lot: "sem grupos válidos" (US-05 criterion 7). */
+  creditReturned: boolean;
   /** Share of the elements in the commonest style (0 to 1): the low-diversity message. */
   dominantShare: number | null;
 }
@@ -41,6 +45,8 @@ export const toPublicSheet = (sheet: SheetRecord): PublicSheet => ({
   needsRecalc: sheet.needsRecalc,
   elementCount: sheet.elementCount,
   groupCount: sheet.groupCount,
+  confirmedCount: sheet.confirmedCount,
+  creditReturned: sheet.creditReturned,
   dominantShare: sheet.dominantShare,
 });
 

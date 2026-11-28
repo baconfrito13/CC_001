@@ -80,6 +80,8 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
 | `GET /api/dev/state[?object=<bucket>/<path>]` | object counts and the recent server events, or whether one object exists |
 | `POST /api/dev/state` `{projectId, backdateUploadsSeconds}` | makes the unfinished uploads of ONE project look older (the e2e cannot wait 10 minutes) |
 | `GET /api/dev/state?balance=<email>` | the sheets that account can still use (the e2e proves "the balance did not move") |
+| `GET /api/dev/state?activated=<email>` | when that account was activated (`activated`, `at`): the e2e proves "once per account" and "the sample never activates" |
+| `POST /api/dev/sample` `{projectId}` | makes ONE project the sample project (US-11, a Should, will create it itself): the trust answer there is recorded as a sample and never activates |
 | `POST /api/dev/processing` `{sheetId, action}` | `hold`: stop that sheet's run after it is claimed (so a test can look at "A processar"); `fail`: make its next run fail with an internal error; `release`: let it go on |
 
 ## Sign-in, projects and uploads (slice S-03)
@@ -119,6 +121,37 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
 - **Status** (`GET /api/projects/:id/sheets`): the page polls it every 3 seconds while a sheet is queued or running
   and shows "Em fila", "A processar", "Pronta"; closing the tab changes nothing because the state lives on the server.
 
+## Reviewing a sheet (slice S-05)
+
+`/{pt,en}/app/folhas/<sheet id>` (`src/app/[locale]/app/folhas`, `src/components/review`, `src/lib/viewer`, `src/lib/review`):
+
+- **The sheet** (`SheetViewer`, loaded in the browser only): the PDF page drawn by pdf.js on one canvas (the whole file is
+  downloaded once from a signed URL, so the 10-minute URL cannot expire during a review), the highlight of the chosen
+  group on a second canvas, pan (drag, arrows) and zoom (buttons, `+ − 0`, Ctrl and the wheel, pinch). The highlight is
+  a cached `Path2D` per group in package coordinates (`geometry` bucket, signed URL from
+  `GET /api/sheets/:id/geometry-url`, gzip, decoded with the engine's own `decodeGeometryPackage`): a pan or zoom
+  strokes it again but never walks the elements. The PDF is redrawn when the view stops moving; meanwhile the picture
+  on screen is stretched with a CSS transform. `src/lib/viewer/{transform,view,groups,path,review,keys}.ts` are pure
+  and tested (`transform.ts` against pdf.js's own viewport, for every `/Rotate`, an offset origin and `/UserUnit`);
+  `controller.ts` is the thin browser shell. Each highlight is timed with User Timing (`rastoplan-highlight`).
+- **The table**: a group per row (name, pen, quantity, state), three buttons in tab order (name = highlight, "Aceitar",
+  "Rejeitar"); nothing happens on focus, no button disables itself when pressed. Totals count confirmed and pending
+  groups only (a rejected group is in no total). Keys work only while focus is inside the review (WCAG 2.1.4): `A`
+  accept, `R` reject, `↑ ↓`/`J K` move, `Ctrl+Z` undo (a stack of 200), `+ − 0` zoom.
+- **Saving** (`PUT /api/sheets/:id/groups/:groupId/review {state}`): applied on screen at once, saved in order; a refusal
+  is taken back and said. Only `review_state` ever changes; the quantity is not editable and a rejected group keeps its
+  row. Events `group_confirmed` / `group_rejected` (`type`, `unit`) only when the state really changed.
+- **The trust question** (`POST /api/sheets/:id/trust {answer}`, one per sheet): opens at the third confirmation
+  (all of them on a sheet with fewer than three). The server counts the confirmed groups and knows whether the project
+  is the sample one: `activation_reached` needs a real sheet, "yes" or "almost", 3 confirmed groups, and happens once per
+  account (`profiles.activated_at`, one atomic UPDATE).
+- **Giving a sheet back** (`POST /api/sheets/:id/return-credit`): only a processed sheet with no confirmed group; the
+  ledger takes it back to its lot (at most 3 per lot, `release_sheet(…, 'returned')`), its pending groups are rejected and
+  the sheet is marked "sem grupos válidos"; processing it again charges it again.
+- SQL: `supabase/migrations/20261201100000_review.sql` (`set_group_review`, `answer_trust`, `get_trust_answer`,
+  `return_sheet`, `sheets.credit_returned_at`, `projects.is_sample`, unique `trust_checks(sheet_id)`); the same scenarios
+  run on the memory store, PGlite and a real Postgres (`tests/contract/review.contract.ts`).
+
 ## Database (`supabase/`)
 
 `migrations/` holds the schema: 20 tables, RLS on every one, column-level grants, the sheet
@@ -136,9 +169,10 @@ Apply with `supabase db push --linked` (migrations first, then the app).
 | `src/content/legal/` | Legal documents rendered from `{{placeholders}}` at build time |
 | `src/app/tokens.css` | Brand tokens, generated: never edit by hand |
 | `src/lib/{core,data,db,storage,email,supabase}` | Foundation: problem+json, structured logger, the data contract (memory and SQL), storage and email adapters |
+| `src/lib/{viewer,review}`, `src/lib/pdf-client` | The review of a sheet: pure viewer maths (transform, zoom, groups, paths, totals, undo, keys) and its browser controller, the review service/handlers, pdf.js in the browser |
 | `src/lib/{auth,documents,scale,processing,events.ts}`, `src/emails` | Sign-in, projects/uploads/sheets, scale detection, the processing queue and executor, the server event dictionary, the sign-in email |
-| `src/content/app/{auth,projects}.ts` | Copy of the signed-in area (typed `Record<Locale, …>`; a test compares the keys) |
-| `src/components/{app-shell,auth,projects}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale) |
+| `src/content/app/{auth,projects,review}.ts` | Copy of the signed-in area (typed `Record<Locale, …>`; a test compares the keys) |
+| `src/components/{app-shell,auth,projects,review}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale), the review page (sheet, table, trust question) |
 | `src/lib/env.ts`, `src/instrumentation.ts` | Every variable validated with zod; production boot guard |
 | `supabase/` | Migrations, seed, SQL test shim |
 | `tests/{unit,contract,rls,pg,e2e}` | Vitest (unit, memory-vs-SQL contract, RLS), real-Postgres suite, Playwright (one e2e file per story from the first product slice on) |

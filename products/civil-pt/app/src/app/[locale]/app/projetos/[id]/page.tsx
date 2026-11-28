@@ -60,6 +60,7 @@ export default async function ProjectPage({ params }: PageProps) {
         copy={copy}
         intl={localeMeta[locale].intl}
         pricingHref={localizedPath(locale, locale === "pt" ? "/precos" : "/pricing")}
+        reviewBase={localizedPath(locale, "/app/folhas")}
       />
     </div>
   );

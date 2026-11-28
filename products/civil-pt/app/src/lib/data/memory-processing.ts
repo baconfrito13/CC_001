@@ -101,6 +101,7 @@ export class MemoryProcessing implements ProcessingQueue {
       row.durationMs = result.durationMs ?? null;
       row.processedAt = input.now;
       row.failureReason = null;
+      row.creditReturned = false;
       row.needsRecalc = row.scaleRatio !== input.scaleRatio;
       this.workspace.replaceGroups(row.id, result.groups ?? []);
       this.ledger.commitNow({ sheetId: row.id, now: input.now });

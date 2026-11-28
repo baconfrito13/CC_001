@@ -57,7 +57,12 @@ export async function GET(request: Request, { params }: Context) {
   });
   if (!body) return problem(404, "not_found");
   return new Response(body.slice().buffer, {
-    headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store" },
+    headers: {
+      // The geometry package is gzip bytes, not a PDF.
+      "Content-Type":
+        resolved.bucket === "geometry" ? "application/octet-stream" : "application/pdf",
+      "Cache-Control": "no-store",
+    },
   });
 }
 

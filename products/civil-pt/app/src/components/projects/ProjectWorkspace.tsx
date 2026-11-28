@@ -24,12 +24,14 @@ function DocumentSection({
   copy,
   intl,
   pricingHref,
+  reviewBase,
   onSheetChange,
 }: {
   document: PublicDocument;
   copy: ProjectsCopy;
   intl: string;
   pricingHref: string;
+  reviewBase: string;
   onSheetChange: (sheet: PublicSheet) => void;
 }) {
   const [thumbnails, setThumbnails] = useState<Record<number, ThumbnailState>>({});
@@ -73,6 +75,7 @@ function DocumentSection({
             copy={copy}
             intl={intl}
             pricingHref={pricingHref}
+            reviewHref={`${reviewBase}/${sheet.id}`}
             onSheetChange={onSheetChange}
           />
         ))}
@@ -98,6 +101,7 @@ export function ProjectWorkspace({
   copy,
   intl,
   pricingHref,
+  reviewBase,
 }: {
   projectId: string;
   initialDocuments: PublicDocument[];
@@ -107,6 +111,8 @@ export function ProjectWorkspace({
   intl: string;
   /** Where the quota messages send the person (US-08 criteria 5 and 6). */
   pricingHref: string;
+  /** The review pages of the sheets: `<base>/<sheet id>` (US-05). */
+  reviewBase: string;
 }) {
   const [documents, setDocuments] = useState(initialDocuments);
   const [upload, setUpload] = useState<UploadState>({ kind: "idle" });
@@ -285,6 +291,7 @@ export function ProjectWorkspace({
               copy={copy}
               intl={intl}
               pricingHref={pricingHref}
+              reviewBase={reviewBase}
               onSheetChange={changeSheet}
             />
           ))

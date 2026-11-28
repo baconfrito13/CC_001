@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   abandonDocumentSchema,
+  answerTrustSchema,
   attemptFailureSchema,
   attemptStatusSchema,
   balanceSchema,
@@ -21,7 +22,9 @@ import {
   registerDocumentSchema,
   releaseResultSchema,
   reserveResultSchema,
+  returnSheetSchema,
   revokeResultSchema,
+  setGroupReviewSchema,
   setScaleSchema,
   sheetGroupsSchema,
   sheetSchema,
@@ -29,6 +32,7 @@ import {
   submitSheetSchema,
   sweptSchema,
   trialResultSchema,
+  trustAnswerSchema,
 } from "./types";
 
 /**
@@ -277,6 +281,38 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
         return result.swept;
       },
       depth: () => run("queue_depth", {}, queueDepthSchema),
+    },
+    review: {
+      setGroupState: (i) =>
+        run(
+          "set_group_review",
+          {
+            p_user: i.userId,
+            p_sheet: i.sheetId,
+            p_group: i.groupId,
+            p_state: i.state,
+            p_now: iso(i.now),
+          },
+          setGroupReviewSchema,
+        ),
+      answerTrust: (i) =>
+        run(
+          "answer_trust",
+          { p_user: i.userId, p_sheet: i.sheetId, p_answer: i.answer, p_now: iso(i.now) },
+          answerTrustSchema,
+        ),
+      trustAnswer: (i) =>
+        run(
+          "get_trust_answer",
+          { p_user: i.userId, p_sheet: i.sheetId },
+          trustAnswerSchema,
+        ),
+      returnSheet: (i) =>
+        run(
+          "return_sheet",
+          { p_user: i.userId, p_sheet: i.sheetId, p_now: iso(i.now) },
+          returnSheetSchema,
+        ),
     },
     security: {
       rateLimitHit: (i) =>

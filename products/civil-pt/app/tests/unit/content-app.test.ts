@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { authCopy } from "@/content/app/auth";
 import { projectsCopy } from "@/content/app/projects";
+import { reviewCopy } from "@/content/app/review";
 
 function flatten(value: unknown, prefix = "", out: Record<string, string> = {}) {
   if (typeof value === "string") out[prefix] = value;
@@ -17,6 +18,7 @@ const placeholders = (text: string) =>
 describe.each([
   ["auth", authCopy],
   ["projects", projectsCopy],
+  ["review", reviewCopy],
 ] as const)("%s copy (en and pt)", (_name, copy) => {
   const en = flatten(copy.en);
   const pt = flatten(copy.pt);
@@ -58,5 +60,24 @@ describe("the exact messages of the PRD (pt-PT)", () => {
     );
     expect(authCopy.pt.confirm.button).toBe("Entrar");
     expect(authCopy.pt.confirm.title).toBe("Confirmar entrada");
+  });
+});
+
+describe("the exact messages of the PRD for the review (pt-PT)", () => {
+  it("US-05: the counter, the trust question with its three answers and the return button", () => {
+    expect(reviewCopy.pt.progress).toBe("{confirmed} de {total} confirmados");
+    expect(reviewCopy.pt.trust.title).toBe(
+      "As quantidades coincidem com o que mediria à mão?",
+    );
+    expect([
+      reviewCopy.pt.trust.yes,
+      reviewCopy.pt.trust.almost,
+      reviewCopy.pt.trust.no,
+    ]).toEqual(["Sim", "Quase", "Não"]);
+    expect(reviewCopy.pt.returnCredit.button).toBe("Esta folha não funcionou");
+    expect(reviewCopy.pt.returned.badge.toLowerCase()).toBe("sem grupos válidos");
+    expect(reviewCopy.pt.table.states.confirmed.toLowerCase()).toBe("confirmado");
+    expect(reviewCopy.pt.undo.button).toBe("Anular");
+    expect(reviewCopy.pt.table.accept).toBe("Aceitar");
   });
 });
