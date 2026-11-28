@@ -23,14 +23,3 @@ export function primaryCta(
   if (features.pricing) return { href, label: dict.pricing.teaserCta };
   return { href, label: dict.pricing.ctaContact };
 }
-
-/** Fallback action of a plan with no checkout configured: the waitlist, or contact by email. */
-export function planFallbackCta(
-  locale: Locale,
-  dict: Dictionary,
-): { href: string; label: string } {
-  if (features.waitlist) {
-    return { href: `${localizedPath(locale)}#waitlist`, label: dict.pricing.ctaWaitlist };
-  }
-  return { href: `mailto:${contact.email}`, label: dict.pricing.ctaContact };
-}

@@ -10,10 +10,16 @@ import {
   rasterOnly,
 } from "../../fixtures/sheets";
 import { authCopy } from "../../src/content/app/auth";
+import { billingCopy } from "../../src/content/app/billing";
 import { projectsCopy } from "../../src/content/app/projects";
 import { reviewCopy } from "../../src/content/app/review";
 
-export const T = { auth: authCopy, projects: projectsCopy, review: reviewCopy } as const;
+export const T = {
+  auth: authCopy,
+  projects: projectsCopy,
+  review: reviewCopy,
+  billing: billingCopy,
+} as const;
 
 // One client address per test: the sign-in limits (3 new accounts per address per day, 20 codes
 // an hour) are per address, and every test runs from the same machine. The random part keeps a
@@ -292,12 +298,14 @@ export async function processedSheets(
     fileName?: string;
     /** false: upload only, leave the sheets as they are (default: scale them and process them). */
     process?: boolean;
+    /** true: the account is already signed in (the test did it to buy something first). */
+    signedIn?: boolean;
   } = {},
 ) {
   const pages = options.pages ?? 1;
   const locale = options.locale ?? "pt";
   const email = options.email ?? newEmail();
-  await signInViaApi(page, email, locale);
+  if (!options.signedIn) await signInViaApi(page, email, locale);
   const project = await createProject(page, options.projectName ?? "Moradia T3", locale);
   await page.goto(project.url);
   await chooseFile(page, fileOf(options.fileName ?? "planta.pdf", bytes), locale);

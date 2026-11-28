@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { authCopy } from "@/content/app/auth";
+import { billingCopy } from "@/content/app/billing";
 import { mapCopy } from "@/content/app/map";
 import { projectsCopy } from "@/content/app/projects";
 import { reviewCopy } from "@/content/app/review";
@@ -21,6 +22,7 @@ describe.each([
   ["projects", projectsCopy],
   ["review", reviewCopy],
   ["map", mapCopy],
+  ["billing", billingCopy],
 ] as const)("%s copy (en and pt)", (_name, copy) => {
   const en = flatten(copy.en);
   const pt = flatten(copy.pt);
@@ -120,5 +122,32 @@ describe("the exact messages of the PRD for the quantity map (pt-PT)", () => {
         expect(name).not.toMatch(/[[\]:*?/\\]/);
       }
     }
+  });
+});
+
+describe("the exact messages of the PRD (pt-PT): billing", () => {
+  it("US-08 criteria 5, 8 and 12 and the launch offer", () => {
+    expect(billingCopy.pt.account.balance.none).toBe(
+      "Não tem folhas disponíveis. Compre um Passe ou escolha um plano para continuar.",
+    );
+    expect(billingCopy.pt.account.subscription.pastDue).toBe(
+      "O pagamento falhou. Atualize o cartão até {date}; o acesso mantém-se até lá.",
+    );
+    expect(billingCopy.pt.account.balance.frozen).toBe(
+      "A conta está suspensa por uma disputa de pagamento. Contacte o apoio.",
+    );
+    expect(billingCopy.pt.account.balance.lot).toBe("{n} folhas válidas até {date}");
+    expect(billingCopy.pt.pricing.founderNotice).toBe(
+      "Preço de lançamento: €{price}/mês para as primeiras {slots} empresas",
+    );
+  });
+
+  it("the no-sheets message is the one the processing page shows (US-08 criterion 5)", () => {
+    expect(billingCopy.pt.account.balance.none).toBe(
+      projectsCopy.pt.process.refused.noBalance,
+    );
+    expect(billingCopy.en.account.balance.none).toBe(
+      projectsCopy.en.process.refused.noBalance,
+    );
   });
 });

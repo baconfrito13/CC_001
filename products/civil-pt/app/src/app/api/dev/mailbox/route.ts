@@ -22,8 +22,11 @@ export function GET(request: Request) {
   if (!to.success) return problem(400, "invalid_request");
   const message = sender.lastTo(to.data);
   if (!message) return problem(404, "not_found", { detail: "no message" });
+  const count = sender.outbox.filter(
+    (sent) => sent.to.toLowerCase() === to.data.toLowerCase(),
+  ).length;
   return Response.json(
-    { to: message.to, subject: message.subject, text: message.text },
+    { to: message.to, subject: message.subject, text: message.text, count },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

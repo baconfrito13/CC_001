@@ -6,17 +6,25 @@ import {
   attemptFailureSchema,
   attemptStatusSchema,
   balanceSchema,
+  claimEventSchema,
   claimedSheetSchema,
   commitResultSchema,
+  contactSchema,
   createMapNodeSchema,
+  customerLookupSchema,
   type DataStore,
   deleteMapNodeSchema,
+  disputeSchema,
   documentSchema,
   documentsSchema,
+  expiredGracesSchema,
   finalizeDocumentSchema,
   finishSheetSchema,
   founderResultSchema,
   grantLotResultSchema,
+  okSchema,
+  overviewSchema,
+  paymentFailedSchema,
   projectListSchema,
   projectMapSchema,
   projectSchema,
@@ -24,6 +32,8 @@ import {
   quotaStateSchema,
   rateLimitSchema,
   recordExportSchema,
+  recordPurchaseSchema,
+  refundSchema,
   registerDocumentSchema,
   releaseResultSchema,
   reserveResultSchema,
@@ -35,10 +45,12 @@ import {
   sheetSchema,
   stalePendingSchema,
   submitSheetSchema,
+  subscriptionChangeSchema,
   sweptSchema,
   trialResultSchema,
   trustAnswerSchema,
   updateMapNodeSchema,
+  upsertSubscriptionSchema,
 } from "./types";
 
 /**
@@ -46,6 +58,9 @@ import {
  * Supabase: `supabase.rpc(name, args)`. Tests: a PGlite or Postgres connection.
  */
 export type RpcCaller = (fn: string, args: Record<string, unknown>) => Promise<unknown>;
+
+/** The all-zero uuid: "no account", for the lookups that search by something else. */
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 /** A failed call. Carries only the function name and a code, never arguments or messages. */
 export class DataStoreError extends Error {
@@ -144,6 +159,12 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           "ledger_quota_state",
           { p_user: i.userId, p_now: iso(i.now) },
           quotaStateSchema,
+        ),
+      founderPriceAvailable: (i) =>
+        run(
+          "founder_price_available",
+          { p_user: i.userId, p_slots: i.slots },
+          z.object({ available: z.boolean() }).transform((r) => r.available),
         ),
     },
     workspace: {
@@ -419,6 +440,122 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
       async attemptReset(i) {
         await call("auth_attempt_reset", { p_email_hash: i.emailHash });
       },
+    },
+    billing: {
+      claimEvent: (i) =>
+        run(
+          "claim_event",
+          { p_event: i.eventId, p_type: i.type, p_now: iso(i.now) },
+          claimEventSchema,
+        ),
+      async releaseEvent(i) {
+        await run("release_event", { p_event: i.eventId }, okSchema);
+      },
+      async linkCustomer(i) {
+        await run(
+          "link_customer",
+          { p_user: i.userId, p_customer: i.customerId },
+          okSchema,
+        );
+      },
+      async userOfCustomer(i) {
+        const found = await run(
+          "billing_customer_lookup",
+          { p_user: NIL_UUID, p_customer: i.customerId },
+          customerLookupSchema,
+        );
+        return found.userId;
+      },
+      async customerOf(i) {
+        const found = await run(
+          "billing_customer_lookup",
+          { p_user: i.userId, p_customer: "" },
+          customerLookupSchema,
+        );
+        return found.customerId;
+      },
+      contact: (i) => run("billing_contact", { p_user: i.userId }, contactSchema),
+      recordPurchase: (i) =>
+        run(
+          "record_purchase",
+          {
+            p_user: i.userId,
+            p_kind: i.kind,
+            p_pass_size: i.passSize,
+            p_sheets: i.sheets,
+            p_amount_minor: i.amountMinor,
+            p_tax_minor: i.taxMinor,
+            p_currency: i.currency,
+            p_stripe_ref: i.stripeRef,
+            p_payment_ref: i.paymentRef,
+            p_now: iso(i.now),
+          },
+          recordPurchaseSchema,
+        ),
+      upsertSubscription: (i) =>
+        run(
+          "upsert_subscription",
+          {
+            p_user: i.userId,
+            p_sub: i.subscriptionId,
+            p_plan: i.plan,
+            p_founder: i.founderPrice,
+            p_period_end: i.currentPeriodEnd ? iso(i.currentPeriodEnd) : null,
+            p_cancel_at_period_end: i.cancelAtPeriodEnd,
+            p_event_at: iso(i.eventAt),
+            p_now: iso(i.now),
+          },
+          upsertSubscriptionSchema,
+        ),
+      paymentFailed: (i) =>
+        run(
+          "subscription_payment_failed",
+          {
+            p_user: i.userId,
+            p_sub: i.subscriptionId,
+            p_grace_days: i.graceDays,
+            p_now: iso(i.now),
+          },
+          paymentFailedSchema,
+        ),
+      paymentSucceeded: (i) =>
+        run(
+          "subscription_paid",
+          { p_user: i.userId, p_sub: i.subscriptionId, p_now: iso(i.now) },
+          subscriptionChangeSchema,
+        ),
+      cancelSubscription: (i) =>
+        run(
+          "subscription_cancel",
+          { p_user: i.userId, p_sub: i.subscriptionId, p_now: iso(i.now) },
+          subscriptionChangeSchema,
+        ),
+      expireGraces: (i) =>
+        run(
+          "expire_graces",
+          { p_now: iso(i.now), p_limit: i.limit },
+          expiredGracesSchema,
+        ),
+      applyRefund: (i) =>
+        run(
+          "apply_refund",
+          {
+            p_refs: [...i.refs],
+            p_charged: i.chargedMinor,
+            p_refunded: i.refundedMinor,
+            p_now: iso(i.now),
+          },
+          refundSchema,
+        ),
+      disputeOpened: (i) =>
+        run("dispute_opened", { p_refs: [...i.refs], p_now: iso(i.now) }, disputeSchema),
+      disputeClosed: (i) =>
+        run(
+          "dispute_closed",
+          { p_refs: [...i.refs], p_won: i.won, p_now: iso(i.now) },
+          disputeSchema,
+        ),
+      overview: (i) => run("billing_overview", { p_user: i.userId }, overviewSchema),
     },
   };
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type PricingPlan, pricing } from "@/config/site";
 import type { Env } from "@/lib/env";
+import { PLAN_KEYS, type PlanKey } from "./plans";
 
 /**
  * What is for sale: the price table of `src/config/site.ts` (docs/02-business.md section 5) as
@@ -8,8 +9,7 @@ import type { Env } from "@/lib/env";
  * Stripe: the Stripe price ids are environment variables (`priceIdFor`).
  */
 
-export const PLAN_KEYS = ["independente", "empresa", "gabinete"] as const;
-export type PlanKey = (typeof PLAN_KEYS)[number];
+export { PLAN_KEYS, type PlanKey };
 
 interface OfferBase {
   /** The id of the plan in the site config: "pass-60", "empresa". It is what the browser sends. */
@@ -70,11 +70,7 @@ export function buildCatalog(
   const offers = plans.map(offerOf);
   const byId = new Map(offers.map((offer) => [offer.id, offer]));
   const target = byId.get(founder.planId);
-  if (
-    !target ||
-    target.kind !== "subscription" ||
-    toMinor(founder.price) >= target.priceMinor
-  ) {
+  if (target?.kind !== "subscription" || toMinor(founder.price) >= target.priceMinor) {
     throw new Error(
       `founder price: ${founder.planId} must be a subscription whose list price is higher than ${founder.price}`,
     );

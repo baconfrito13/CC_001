@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CANCELLATION_REASONS, PLAN_KEYS } from "@/lib/billing/plans";
 import { logger } from "@/lib/core/logger";
 import { ENGINE_ERROR_CODES } from "@/lib/engine/errors";
 
@@ -109,6 +110,30 @@ export const EVENT_DICTIONARY = {
     format: z.literal("xlsx"),
     articles: z.number().int().nonnegative(),
     chapters: z.number().int().nonnegative(),
+  }),
+  // Payments (slice S-07, PRD section 9). `kind` is what was bought; a Pass says `pass_size`, a
+  // subscription says `plan` and `interval`. Amounts are euros without VAT. Raised by the server
+  // after a checkout is created and by the verified Stripe webhooks: nobody can fake them.
+  checkout_started: z.strictObject({
+    kind: z.enum(["pass", "subscription"]),
+    pass_size: z.number().int().positive().optional(),
+    plan: z.enum(PLAN_KEYS).optional(),
+    interval: z.literal("month").optional(),
+  }),
+  purchase_completed: z.strictObject({
+    kind: z.enum(["pass", "subscription"]),
+    pass_size: z.number().int().positive().optional(),
+    plan: z.enum(PLAN_KEYS).optional(),
+    interval: z.literal("month").optional(),
+    amount_eur: z.number().nonnegative(),
+    founder_price: z.boolean(),
+  }),
+  payment_failed: z.strictObject({ plan: z.enum(PLAN_KEYS) }),
+  grace_period_started: z.strictObject({ plan: z.enum(PLAN_KEYS) }),
+  // `reason` is one of Stripe's fixed codes, never the customer's own words.
+  subscription_canceled: z.strictObject({
+    plan: z.enum(PLAN_KEYS),
+    reason: z.enum(CANCELLATION_REASONS),
   }),
 } as const;
 

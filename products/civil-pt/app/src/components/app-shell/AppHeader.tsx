@@ -46,6 +46,14 @@ export function AppHeader({
                 {copy.projects}
               </Link>
             </li>
+            <li>
+              <Link
+                href={localizedPath(locale, "/app/conta")}
+                className="inline-flex min-h-9 items-center rounded-md px-2 hover:text-brand hover:underline hover:underline-offset-4"
+              >
+                {copy.account}
+              </Link>
+            </li>
           </ul>
         </nav>
 

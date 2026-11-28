@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { eurOf, graceEnd, lotExpiry, refundedSheets } from "@/lib/billing/rules";
+import {
+  effectiveStatus,
+  eurOf,
+  graceEnd,
+  lotExpiry,
+  refundedSheets,
+} from "@/lib/billing/rules";
 
 const T0 = new Date("2026-03-01T10:00:00.000Z");
 
@@ -154,5 +160,28 @@ describe("how many sheets a refund takes back (US-12.4, US-08.11)", () => {
         refundedMinor: -1,
       }),
     ).toThrow(RangeError);
+  });
+});
+
+describe("the status to show (US-08 criterion 10)", () => {
+  it("a past-due subscription is cancelled from the instant its grace ends, not before", () => {
+    const sub = { status: "past_due" as const, graceUntil: graceEnd(T0, 7) };
+    expect(effectiveStatus(sub, new Date(graceEnd(T0, 7).getTime() - 1))).toBe(
+      "past_due",
+    );
+    expect(effectiveStatus(sub, graceEnd(T0, 7))).toBe("canceled");
+    expect(effectiveStatus(sub, new Date(graceEnd(T0, 7).getTime() + 1))).toBe(
+      "canceled",
+    );
+  });
+
+  it("other statuses are shown as they are", () => {
+    expect(effectiveStatus({ status: "active", graceUntil: null }, T0)).toBe("active");
+    expect(effectiveStatus({ status: "canceled", graceUntil: null }, T0)).toBe(
+      "canceled",
+    );
+    expect(effectiveStatus({ status: "past_due", graceUntil: null }, T0)).toBe(
+      "past_due",
+    );
   });
 });

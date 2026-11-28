@@ -1,4 +1,7 @@
 import { z } from "zod";
+import type { Billing } from "./billing-types";
+
+export * from "./billing-types";
 
 /**
  * The data layer's contract (docs/04-architecture.md sections 5 and 8).
@@ -98,6 +101,8 @@ export interface Ledger {
   balance(input: { userId: string; now: Date }): Promise<Balance>;
   /** Atomic: at most `slots` users ever get the founder price. */
   tryFounderPrice(input: { userId: string; slots: number }): Promise<FounderResult>;
+  /** Read only: does the account have the founder price already, or is a slot still free? */
+  founderPriceAvailable(input: { userId: string; slots: number }): Promise<boolean>;
   /** Which "no sheets" message applies. Call it after `reserveSheet` answered `no_balance`. */
   quotaState(input: { userId: string; now: Date }): Promise<QuotaState>;
 }
@@ -666,6 +671,7 @@ export interface DataStore {
   readonly processing: ProcessingQueue;
   readonly review: Review;
   readonly map: QuantityMap;
+  readonly billing: Billing;
 }
 
 // ---------------------------------------------------------------------------------------

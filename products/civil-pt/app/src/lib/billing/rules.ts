@@ -4,6 +4,8 @@
  * same scenarios against both, so these functions are the readable statement of the rules.
  */
 
+import type { SubscriptionStatus } from "@/lib/data/billing-types";
+
 const DAY_MS = 86_400_000;
 
 /** When the sheets paid at `from` stop being usable: `days` days later (US-12.6: day 90 ends it). */
@@ -45,4 +47,23 @@ export function refundedSheets(input: {
       ? granted
       : Math.floor((granted * refundedMinor) / chargedMinor);
   return Math.max(0, Math.min(target - alreadyRevoked, unused));
+}
+
+/**
+ * The status to show: a subscription whose grace has ended is cancelled even before the
+ * maintenance run writes it down (US-08 criterion 10), so a page never says "access continues"
+ * after the day it does not.
+ */
+export function effectiveStatus(
+  subscription: { status: SubscriptionStatus; graceUntil: Date | null },
+  now: Date,
+): SubscriptionStatus {
+  if (
+    subscription.status === "past_due" &&
+    subscription.graceUntil !== null &&
+    subscription.graceUntil <= now
+  ) {
+    return "canceled";
+  }
+  return subscription.status;
 }

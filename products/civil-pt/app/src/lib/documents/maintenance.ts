@@ -1,3 +1,4 @@
+import type { BillingService } from "@/lib/billing/service";
 import { hasCronSecret } from "@/lib/core/cron";
 import { errorCode, type Logger, logger } from "@/lib/core/logger";
 import { problem } from "@/lib/core/problem";
@@ -11,23 +12,30 @@ export const MAINTENANCE_BATCH = 200;
 /** How many stuck sheets one run fails; the next run (a minute later) takes the rest. */
 export const SWEEP_BATCH = 100;
 
+/** How many subscriptions whose grace ended one run cancels; the next run takes the rest. */
+export const GRACE_BATCH = 100;
+
 export interface MaintenanceDeps {
   documents: () => Promise<DocumentsService>;
   processing: () => Promise<{ service: ProcessingService; executor: Executor }>;
+  billing: () => Promise<Pick<BillingService, "expireGraces">>;
   /** CRON_SECRET, or undefined when it is not configured. */
   secret: () => string | undefined;
   log: Logger;
 }
 
 async function defaultDeps(): Promise<MaintenanceDeps> {
-  const [{ getDocumentsService }, { getProcessing }, { getEnv }] = await Promise.all([
-    import("./context"),
-    import("@/lib/processing/context"),
-    import("@/lib/env"),
-  ]);
+  const [{ getDocumentsService }, { getProcessing }, { getBilling }, { getEnv }] =
+    await Promise.all([
+      import("./context"),
+      import("@/lib/processing/context"),
+      import("@/lib/billing/context"),
+      import("@/lib/env"),
+    ]);
   return {
     documents: getDocumentsService,
     processing: getProcessing,
+    billing: async () => (await getBilling()).service,
     secret: () => getEnv().CRON_SECRET,
     log: logger,
   };
@@ -41,7 +49,9 @@ async function defaultDeps(): Promise<MaintenanceDeps> {
  *   2. fail the sheets that have been processing for more than 5 minutes and give them back
  *      (US-04 criterion 5: an executor recycled before it finished must not strand a sheet);
  *   3. start the executor when sheets are waiting (an `after()` that was lost to a recycled
- *      instance never leaves a sheet queued for more than a minute).
+ *      instance never leaves a sheet queued for more than a minute);
+ *   4. cancel the subscriptions whose 7-day grace after a failed payment has ended (US-08
+ *      criterion 10), in our books and at Stripe.
  */
 export async function handleMaintenance(
   request: Request,
@@ -83,9 +93,12 @@ export async function handleMaintenance(
       return { sweptSheets: swept, processedSheets: processed };
     },
   );
+  const expiredSubscriptions = await step("billing", 0, async () =>
+    (await deps.billing()).expireGraces({ limit: GRACE_BATCH }),
+  );
   if (failed) return problem(500, "internal");
   return Response.json(
-    { reapedUploads, sweptSheets, processedSheets },
+    { reapedUploads, sweptSheets, processedSheets, expiredSubscriptions },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

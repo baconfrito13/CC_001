@@ -161,23 +161,23 @@ test.describe("POST /api/waitlist", () => {
   });
 });
 
-test.describe("payment endpoints without configuration", () => {
-  test("checkout answers 404 for plans without a Stripe price", async ({ request }) => {
+test.describe("payment endpoints (the full journeys are in us-08-billing and us-12-pass)", () => {
+  test("checkout needs a signed-in account", async ({ request }) => {
     const response = await request.post("/api/checkout", {
-      data: { planId: "pro", locale: "en" },
+      data: { offer: "pass-60", locale: "en" },
     });
-    expect(response.status()).toBe(404);
-    expect((await response.json()).error).toBe("unknown_plan");
+    expect(response.status()).toBe(401);
+    expect((await response.json()).code).toBe("unauthorized");
   });
 
-  test("the Stripe webhook answers 501 until STRIPE_* variables are set", async ({
+  test("the Stripe webhook refuses an event whose signature is wrong", async ({
     request,
   }) => {
     const response = await request.post("/api/webhooks/stripe", {
       data: "{}",
       headers: { "stripe-signature": "t=1,v1=abc" },
     });
-    expect(response.status()).toBe(501);
-    expect((await response.json()).error).toBe("stripe_not_configured");
+    expect(response.status()).toBe(400);
+    expect((await response.json()).detail).toBe("invalid_signature");
   });
 });

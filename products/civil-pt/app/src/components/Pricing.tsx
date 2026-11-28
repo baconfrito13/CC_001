@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { type Locale, type PricingPlan, pricing, site } from "@/config/site";
+import { type Locale, type PricingPlan, payments, pricing, site } from "@/config/site";
 import type { Dictionary } from "@/content";
+import { billingCopy } from "@/content/app/billing";
+import { getEnv } from "@/lib/env";
 import { fill, formatPrice } from "@/lib/format";
 import { localeMeta } from "@/lib/i18n";
-import { planFallbackCta } from "@/lib/links";
 import { localizedPath } from "@/lib/locale-path";
-import { planActionKind } from "@/lib/plans";
-import { CheckoutButton } from "./CheckoutButton";
+import { FounderNotice } from "./billing/FounderNotice";
+import { OfferButton } from "./billing/OfferButton";
 import { Section } from "./Section";
 import { button } from "./ui";
 
@@ -30,7 +31,7 @@ function planPrice(plan: PricingPlan, locale: Locale, dict: Dictionary): string 
     : formatPrice(plan.price, plan.currency, localeMeta[locale].intl);
 }
 
-/** The action for one plan: external checkout link, Stripe Checkout, or the waitlist. */
+/** The action for one plan: choose it, which opens its payment page (signing in first if need be). */
 function PlanAction({
   plan,
   locale,
@@ -40,36 +41,22 @@ function PlanAction({
   locale: Locale;
   dict: Dictionary;
 }) {
-  const planName = plan.name[locale];
-  const style = plan.highlighted ? button.primary : button.secondary;
-
-  const kind = planActionKind(plan);
-
-  if (kind === "link" && plan.checkoutUrl) {
-    return (
-      <a href={plan.checkoutUrl} rel="noopener noreferrer" className={`${style} w-full`}>
-        {fill(dict.pricing.ctaCheckout, { plan: planName })}
-      </a>
-    );
-  }
-  if (kind === "stripe") {
-    return (
-      <CheckoutButton
-        planId={plan.id}
-        locale={locale}
-        highlighted={plan.highlighted}
-        label={fill(dict.pricing.ctaCheckout, { plan: planName })}
-        redirectingLabel={dict.pricing.redirecting}
-        errorMessage={dict.pricing.checkoutError}
-        notConfiguredMessage={dict.pricing.checkoutNotConfigured}
-      />
-    );
-  }
-  const fallback = planFallbackCta(locale, dict);
+  const copy = billingCopy[locale];
   return (
-    <a href={fallback.href} className={`${style} w-full`}>
-      {fallback.label}
-    </a>
+    <OfferButton
+      offerId={plan.id}
+      locale={locale}
+      highlighted={plan.highlighted}
+      label={fill(dict.pricing.ctaCheckout, { plan: plan.name[locale] })}
+      redirectingLabel={dict.pricing.redirecting}
+      errors={{
+        generic: copy.pricing.errors.generic,
+        rateLimited: copy.pricing.errors.rateLimited,
+        alreadySubscribed: copy.pricing.errors.alreadySubscribed,
+      }}
+      accountHref={localizedPath(locale, "/app/conta")}
+      accountLabel={copy.pricing.errors.manage}
+    />
   );
 }
 
@@ -147,8 +134,21 @@ export function Pricing({ locale, dict, variant }: PricingProps) {
               <span className="font-display text-4xl font-bold">
                 {planPrice(plan, locale, dict)}
               </span>{" "}
-              <span className="text-muted-foreground">{intervalLabel(plan, dict)}</span>
+              <span className="text-muted-foreground">
+                {intervalLabel(plan, dict)}
+                {payments.showVatSuffix
+                  ? ` ${billingCopy[locale].pricing.vatSuffix}`
+                  : ""}
+              </span>
             </p>
+            {plan.id === pricing.founder.planId ? (
+              <FounderNotice
+                text={fill(billingCopy[locale].pricing.founderNotice, {
+                  price: pricing.founder.price,
+                  slots: getEnv().FOUNDER_PRICE_SLOTS,
+                })}
+              />
+            ) : null}
             <h3 className="sr-only">{dict.pricing.included}</h3>
             <ul className="mt-6 flex-1 space-y-3">
               {plan.features[locale].map((feature) => (

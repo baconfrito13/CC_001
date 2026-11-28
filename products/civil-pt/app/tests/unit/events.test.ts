@@ -250,6 +250,56 @@ describe("the map events (slice S-06, PRD section 9)", () => {
     ]);
   });
 
+  it("US-08/US-12: accepts the payment events with the properties of the dictionary", () => {
+    const { memory, invalid, tracker } = record();
+    tracker.track("checkout_started", { kind: "pass", pass_size: 60 });
+    tracker.track("checkout_started", {
+      kind: "subscription",
+      plan: "empresa",
+      interval: "month",
+    });
+    tracker.track("purchase_completed", {
+      kind: "pass",
+      pass_size: 60,
+      amount_eur: 129,
+      founder_price: false,
+    });
+    tracker.track("purchase_completed", {
+      kind: "subscription",
+      plan: "empresa",
+      interval: "month",
+      amount_eur: 79,
+      founder_price: true,
+    });
+    tracker.track("payment_failed", { plan: "empresa" });
+    tracker.track("grace_period_started", { plan: "empresa" });
+    tracker.track("subscription_canceled", { plan: "empresa", reason: "too_expensive" });
+    expect(invalid).toEqual([]);
+    expect(memory.events.map((event) => event.name)).toEqual([
+      "checkout_started",
+      "checkout_started",
+      "purchase_completed",
+      "purchase_completed",
+      "payment_failed",
+      "grace_period_started",
+      "subscription_canceled",
+    ]);
+  });
+
+  it("SR-09: payment events carry no free text, no email and no unknown plan or reason", () => {
+    const { memory, invalid, tracker } = record();
+    const loose = (name: string, props: unknown) =>
+      (tracker.track as (n: string, p: unknown) => void)(name, props);
+    loose("subscription_canceled", { plan: "empresa", reason: "o preço é uma loucura" });
+    loose("subscription_canceled", { plan: "premium", reason: "other" });
+    loose("payment_failed", { plan: "empresa", email: "ana@empresa.pt" });
+    loose("purchase_completed", { kind: "pass", amount_eur: -1, founder_price: false });
+    loose("purchase_completed", { kind: "gift", amount_eur: 1, founder_price: false });
+    loose("checkout_started", { kind: "pass", pass_size: 0 });
+    expect(memory.events).toEqual([]);
+    expect(invalid).toHaveLength(6);
+  });
+
   it("SR-09: no project, file, article or chapter name can ride along, and the values have a shape", () => {
     const { memory, invalid, tracker } = record();
     // reason: the point of the test is to pass values the types forbid

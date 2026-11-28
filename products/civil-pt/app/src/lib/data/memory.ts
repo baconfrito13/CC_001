@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { trialEmailHash } from "@/lib/core/email";
+import { MemoryBilling } from "./memory-billing";
 import { MemoryMap } from "./memory-map";
 import { MemoryProcessing } from "./memory-processing";
 import { MemoryReview } from "./memory-review";
@@ -291,6 +292,43 @@ export class MemoryLedger implements Ledger {
     return this.reservations.get(sheetId)?.state;
   }
 
+  async founderPriceAvailable(input: {
+    userId: string;
+    slots: number;
+  }): Promise<boolean> {
+    return this.founders.has(input.userId) || this.founders.size < input.slots;
+  }
+
+  // Billing (slice S-07): what a refund needs from the lot a purchase paid for.
+
+  lotOfPurchase(
+    purchaseId: string,
+  ): { lotId: string; sheetsTotal: number; used: number } | undefined {
+    for (const lot of this.lots.values()) {
+      if (lot.purchaseId === purchaseId) {
+        return { lotId: lot.id, sheetsTotal: lot.sheetsTotal, used: this.used(lot.id) };
+      }
+    }
+    return undefined;
+  }
+
+  /** Take `count` unused sheets out of a lot; `closedAt` ends the lot (everything refunded). */
+  shrinkLot(lotId: string, count: number, closedAt: Date | null): void {
+    const lot = this.lots.get(lotId);
+    if (!lot) return;
+    lot.sheetsTotal -= count;
+    if (closedAt && lot.revokedAt === null) lot.revokedAt = closedAt;
+  }
+
+  /** Test support: make every lot of an account `ms` older, as if bought earlier (e2e only). */
+  ageLots(userId: string, ms: number): void {
+    for (const lot of this.lots.values()) {
+      if (lot.userId !== userId) continue;
+      lot.expiresAt = new Date(lot.expiresAt.getTime() - ms);
+      lot.createdAt = new Date(lot.createdAt.getTime() - ms);
+    }
+  }
+
   async tryFounderPrice(input: {
     userId: string;
     slots: number;
@@ -381,6 +419,7 @@ export class MemoryDataStore implements DataStore {
   readonly processing: MemoryProcessing;
   readonly review: MemoryReview;
   readonly map: MemoryMap;
+  readonly billing: MemoryBilling;
   private readonly users = new Map<string, { frozen: boolean }>();
   /** Sheets registered only for the ledger tests (no project or document behind them). */
   private readonly registeredSheets = new Map<string, { userId: string }>();
@@ -398,6 +437,14 @@ export class MemoryDataStore implements DataStore {
     this.processing = new MemoryProcessing(this.workspace, this.ledger);
     this.review = new MemoryReview(this.workspace, this.ledger);
     this.map = new MemoryMap(this.workspace);
+    this.billing = new MemoryBilling({
+      ledger: this.ledger,
+      setFrozen: (userId, frozen) => this.setFrozen(userId, frozen),
+      contactOf: (userId) => {
+        const user = this.directory.findById(userId);
+        return user ? { email: user.email, locale: user.locale } : undefined;
+      },
+    });
   }
 
   async ping(): Promise<void> {}

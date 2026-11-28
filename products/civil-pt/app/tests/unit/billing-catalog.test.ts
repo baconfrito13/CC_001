@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pricing } from "@/config/site";
+import { type PricingPlan, pricing } from "@/config/site";
 import { buildCatalog, catalog, priceIdFor } from "@/lib/billing/catalog";
 
 describe("the catalog is the price table of docs/02-business.md section 5", () => {
@@ -40,7 +40,7 @@ describe("the catalog is the price table of docs/02-business.md section 5", () =
 
   it("refuses a table that sells a monthly plan this code does not know, or a founder price above the list price", () => {
     const plans = structuredClone(pricing.plans);
-    const odd = { ...plans[3], id: "gabinete-plus" };
+    const odd = { ...plans[3], id: "gabinete-plus" } as PricingPlan;
     expect(() => buildCatalog([...plans, odd], pricing.founder)).toThrow(/gabinete-plus/);
     expect(() => buildCatalog(plans, { planId: "empresa", price: 120 })).toThrow(
       /founder/,

@@ -556,6 +556,7 @@ describe("GET /api/cron/maintenance (T-16)", () => {
     handleMaintenance(new Request(`${ORIGIN}/api/cron/maintenance`, { headers }), {
       documents: async () => w.service,
       processing: async () => ({ service: w.processing, executor: w.executor }),
+      billing: async () => ({ expireGraces: async () => 0 }),
       secret: () => configured ?? undefined,
       log: createLogger(() => {}),
     });
@@ -587,6 +588,7 @@ describe("GET /api/cron/maintenance (T-16)", () => {
       reapedUploads: 0,
       sweptSheets: 0,
       processedSheets: 0,
+      expiredSubscriptions: 0,
     });
     w.advance(11 * MINUTE);
     const second = await run(w, { authorization: `Bearer ${secret}` });
@@ -595,12 +597,14 @@ describe("GET /api/cron/maintenance (T-16)", () => {
       reapedUploads: 1,
       sweptSheets: 0,
       processedSheets: 0,
+      expiredSubscriptions: 0,
     });
     expect(w.storage.has("uploads", dead.path ?? "")).toBe(false);
     expect(await (await run(w, { authorization: `Bearer ${secret}` })).json()).toEqual({
       reapedUploads: 0,
       sweptSheets: 0,
       processedSheets: 0,
+      expiredSubscriptions: 0,
     });
   });
 });

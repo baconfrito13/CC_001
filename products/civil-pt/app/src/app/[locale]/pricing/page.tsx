@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CheckoutStatus } from "@/components/CheckoutStatus";
+import { CheckoutCancelled } from "@/components/billing/CheckoutCancelled";
+import { CheckoutResume } from "@/components/billing/CheckoutResume";
 import { CTA } from "@/components/CTA";
 import { FAQ } from "@/components/FAQ";
 import { Pricing } from "@/components/Pricing";
 import { container } from "@/components/ui";
-import { features, site } from "@/config/site";
+import { features, pricing, site } from "@/config/site";
 import { getDictionary } from "@/content";
+import { billingCopy } from "@/content/app/billing";
 import { fill } from "@/lib/format";
 import { isLocale } from "@/lib/i18n";
 import { buildAlternates, buildSocialMetadata } from "@/lib/seo";
@@ -42,10 +44,13 @@ export default async function PricingPage({ params }: PageParams) {
       <div className={`${container} pt-12`}>
         {/* useSearchParams needs a Suspense boundary so the page can stay statically rendered. */}
         <Suspense fallback={null}>
-          <CheckoutStatus
-            success={dict.pricing.checkoutSuccess}
-            cancelled={dict.pricing.checkoutCancelled}
+          <CheckoutResume
+            locale={locale}
+            offerIds={pricing.plans.map((plan) => plan.id)}
+            resuming={billingCopy[locale].pricing.resuming}
+            failed={billingCopy[locale].pricing.resumeFailed}
           />
+          <CheckoutCancelled message={billingCopy[locale].pricing.cancelled} />
         </Suspense>
       </div>
       <Pricing locale={locale} dict={dict} variant="full" />

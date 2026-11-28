@@ -412,6 +412,7 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
       {
         documents: async () => w.service,
         processing: async () => ({ service: w.processing, executor: w.executor }),
+        billing: async () => ({ expireGraces: async () => 0 }),
         secret: () => SECRET,
         log: createLogger(() => {}),
       },
@@ -426,6 +427,7 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
       reapedUploads: 0,
       sweptSheets: 0,
       processedSheets: 1,
+      expiredSubscriptions: 0,
     });
     expect(await w.statusOf(user, sheetId)).toBe("ready");
     expect(await w.balanceOf(user)).toBe(4);
@@ -443,6 +445,7 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
       reapedUploads: 0,
       sweptSheets: 1,
       processedSheets: 0,
+      expiredSubscriptions: 0,
     });
     expect(await w.statusOf(user, sheetId)).toBe("failed");
     expect(await w.balanceOf(user)).toBe(5);
@@ -463,6 +466,7 @@ describe("GET /api/cron/maintenance and sheets (US-04 criterion 5)", () => {
       {
         documents: async () => broken,
         processing: async () => ({ service: w.processing, executor: w.executor }),
+        billing: async () => ({ expireGraces: async () => 0 }),
         secret: () => SECRET,
         log: createLogger(() => {}),
       },

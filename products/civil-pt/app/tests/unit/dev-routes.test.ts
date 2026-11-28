@@ -27,6 +27,23 @@ describe("development routes (T-10, SR-08)", () => {
         parse({ EMAIL_ADAPTER: "resend", RESEND_API_KEY: "k", EMAIL_FROM: "A <a@b.pt>" }),
       ),
     ).toBe(false);
+    // the test-mode Stripe and its routes go away with the mock payments adapter
+    expect(
+      devRoutesEnabled(
+        parse({
+          PAYMENTS_ADAPTER: "stripe",
+          STRIPE_SECRET_KEY: "sk_test_x",
+          STRIPE_WEBHOOK_SECRET: "whsec_x",
+          STRIPE_PRICE_PASS_20: "price_1",
+          STRIPE_PRICE_PASS_60: "price_2",
+          STRIPE_PRICE_PASS_150: "price_3",
+          STRIPE_PRICE_SUB_INDEPENDENTE: "price_4",
+          STRIPE_PRICE_SUB_EMPRESA: "price_5",
+          STRIPE_PRICE_SUB_EMPRESA_FUNDADOR: "price_6",
+          STRIPE_PRICE_SUB_GABINETE: "price_7",
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("cannot be reached on a production server: it refuses to boot with the adapters they need", () => {

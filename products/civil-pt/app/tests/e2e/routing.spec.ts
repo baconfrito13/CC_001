@@ -130,12 +130,21 @@ test.describe("locale routing", () => {
     await expect(page.getByText(COPY.en.pricing.mostPopular)).toBeVisible();
   });
 
-  test("pricing buttons without a checkout configured lead to the waitlist", async ({
+  test("US-12.3: every plan of the pricing page is a button that starts a payment, not a link to the waitlist", async ({
     page,
   }) => {
     await page.goto("/pt/pricing");
-    const buttons = page.getByRole("link", { name: COPY.pt.pricing.ctaWaitlist });
-    await expect(buttons.first()).toHaveAttribute("href", "/pt#waitlist");
+    for (const plan of pricing.plans) {
+      await expect(
+        page.getByRole("button", {
+          name: COPY.pt.pricing.ctaCheckout.replace("{plan}", plan.name.pt),
+        }),
+      ).toBeVisible();
+    }
+    // (the demonstration request further down the page is a different thing)
+    await expect(
+      page.locator("#pricing").getByRole("link", { name: COPY.pt.pricing.ctaWaitlist }),
+    ).toHaveCount(0);
   });
 
   test("skip link moves focus to the main content", async ({ page }) => {

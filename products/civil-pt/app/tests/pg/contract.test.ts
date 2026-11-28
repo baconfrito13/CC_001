@@ -1,3 +1,4 @@
+import { defineBillingContract } from "../contract/billing.contract";
 import { createSqlHarness, type Harness } from "../contract/harness";
 import { defineStoreContract } from "../contract/ledger.contract";
 import { defineMapContract } from "../contract/map.contract";
@@ -57,6 +58,18 @@ defineReviewContract("real Postgres", async (): Promise<Harness> => {
 });
 
 defineMapContract("real Postgres", async (): Promise<Harness> => {
+  const database = await createPgDatabase();
+  const harness = await createSqlHarness(database.pool);
+  return {
+    ...harness,
+    label: "postgres",
+    async close() {
+      await database.close();
+    },
+  };
+});
+
+defineBillingContract("real Postgres", async (): Promise<Harness> => {
   const database = await createPgDatabase();
   const harness = await createSqlHarness(database.pool);
   return {

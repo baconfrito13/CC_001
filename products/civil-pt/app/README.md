@@ -60,7 +60,7 @@ runs with no account:
 | `STORAGE_ADAPTER` | `memory` | `supabase` | private buckets `uploads` and `geometry` |
 | `EMAIL_ADAPTER` | `console` (prints, keeps an outbox) | `resend` | needs `EMAIL_FROM` |
 | `AUTH_ADAPTER` | `mock` (needs `DATA_ADAPTER=memory`) | `supabase` | code + link sign-in (S-03); the mock sends the real email through `EMAIL_ADAPTER` |
-| `PAYMENTS_ADAPTER` | `mock` | `stripe` | implemented in slice S-07 |
+| `PAYMENTS_ADAPTER` | `mock` (a small Stripe in memory) | `stripe` | Checkout, Billing and the portal (S-07); the mock sends the same signed webhooks to the same handler. Needs `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and the `STRIPE_PRICE_*` ids; `PAYMENTS_LIVE` stays `false` until the founder tasks are done |
 
 **Production refuses the test adapters**: `src/instrumentation.ts` validates the environment
 when the server starts, and every request answers 500 while it is invalid. `next start` always
@@ -77,6 +77,7 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
 |---|---|
 | `GET /api/dev/mailbox?to=<email>` | the last email sent to that address (the sign-in code and link) |
 | `PUT/GET /api/dev/storage/<bucket>/<path>?exp&sig&op` | stands in for Supabase Storage: the signed URLs of the memory adapter point here |
+| `POST /api/dev/payments` | drives the test-mode Stripe for one account (by email): renew, fail a payment, pay the open invoice, refund, dispute, deliver the last event again, age the account's lots, fill the launch-price places. The test pages `/pt/pagamento-teste` (card form, test card `4242 4242 4242 4242`) and `/pt/portal-teste` (cancel in two clicks) use it too |
 | `GET /api/dev/state[?object=<bucket>/<path>]` | object counts and the recent server events, or whether one object exists |
 | `POST /api/dev/state` `{projectId, backdateUploadsSeconds}` | makes the unfinished uploads of ONE project look older (the e2e cannot wait 10 minutes) |
 | `GET /api/dev/state?balance=<email>` | the sheets that account can still use (the e2e proves "the balance did not move") |
@@ -177,6 +178,27 @@ project page and from the review page:
   PGlite and a real Postgres (`tests/contract/map.contract.ts`). Events `measurement_assigned` and `map_exported` carry
   units and counts, never a name.
 - `tests/support/xlsx.ts` reads the files back (zip + XML) so the tests check the cells a spreadsheet would show.
+
+## Prices, the Pass and the subscription (slice S-07)
+
+`/{pt,en}/pricing` (`/precos` redirects there) sells three Passes (20, 60 and 150 sheets, one payment,
+valid 90 days) and three monthly plans (Independente 15, Empresa 50, Gabinete 120 sheets a month, each month's
+sheets valid 90 days). **Only the signed Stripe webhook grants sheets**: creating a checkout or coming back from
+it changes nothing. `/{pt,en}/app/conta` shows the balance by lot ("50 folhas válidas até …"), the plan and
+its status, the purchases and the portal.
+
+| Module (`src/lib/billing/`) | What |
+|---|---|
+| `catalog.ts`, `rules.ts`, `plans.ts` | the offers (cents without VAT, the launch price of Company), the arithmetic (lot validity, grace, proportional refunds) |
+| `webhook.ts`, `stripe-schemas.ts` | one handler per Stripe event, idempotent by event id, by payment and by lot; third-party payloads validated with zod |
+| `handlers.ts`, `service.ts` | `POST /api/checkout`, `POST /api/billing/portal`, `GET /api/billing/founder`, `POST /api/webhooks/stripe`; checkout, portal, account view, end of the grace period |
+| `stripe-provider.ts`, `mock-stripe.ts` | real Stripe Checkout/Portal, or a tiny Stripe in memory that sends the same signed webhooks |
+| `src/lib/data/{billing-types,memory-billing}.ts`, `supabase/migrations/20261203100000_billing.sql` | purchases, subscriptions, handled events, refunds, disputes: memory and SQL, one contract suite |
+
+Test-mode payments: choose an offer on the pricing page, pay on `/pt/pagamento-teste` with `4242 4242 4242 4242`
+and any VAT number, and cancel on `/pt/portal-teste`. `POST /api/dev/payments` (see above) makes Stripe renew,
+fail, refund or dispute. To go live the founder needs the Stripe account, the seven `STRIPE_PRICE_*` ids, the
+webhook secret and the tax regime (`TAX_MODE`, `SHOW_VAT_SUFFIX`); see `docs/05-build.md` sections 3 and 10.
 
 ## Database (`supabase/`)
 
