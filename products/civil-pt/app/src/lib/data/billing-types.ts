@@ -106,6 +106,8 @@ export interface Billing {
   /** The Stripe customer of an account; the first one stays, a customer is never two accounts. */
   linkCustomer(input: { userId: string; customerId: string }): Promise<void>;
   userOfCustomer(input: { customerId: string }): Promise<string | null>;
+  /** The account that owned this customer was erased (US-15): its events are acknowledged. */
+  customerDeleted(input: { customerId: string }): Promise<boolean>;
   customerOf(input: { userId: string }): Promise<string | null>;
   /** The email and language an account is written to in (payment notices). */
   contact(input: { userId: string }): Promise<BillingContact | null>;

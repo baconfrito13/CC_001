@@ -1,6 +1,8 @@
 import { z } from "zod";
+import type { AccountData } from "./account-types";
 import type { Billing } from "./billing-types";
 
+export * from "./account-types";
 export * from "./billing-types";
 
 /**
@@ -672,6 +674,7 @@ export interface DataStore {
   readonly review: Review;
   readonly map: QuantityMap;
   readonly billing: Billing;
+  readonly account: AccountData;
 }
 
 // ---------------------------------------------------------------------------------------

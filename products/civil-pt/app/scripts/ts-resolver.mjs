@@ -1,11 +1,42 @@
-/** Module resolution hook: tries `<specifier>.ts` for extensionless relative imports. */
-export async function resolve(specifier, context, nextResolve) {
-  if (/^\.{1,2}\//.test(specifier) && !/\.[a-z]+$/i.test(specifier)) {
+/**
+ * Module resolution hook for scripts that run the app's TypeScript sources with
+ * `node --experimental-strip-types`. Sources import the way the bundler allows:
+ *   - extensionless relative imports (`./errors`): tries `<specifier>.ts`, then `/index.ts`;
+ *   - the `@/` alias of tsconfig.json: `@/lib/engine` is `src/lib/engine(.ts|/index.ts)`.
+ */
+const SRC = new URL("../src/", import.meta.url);
+
+async function tryTypeScript(url, context, nextResolve) {
+  for (const candidate of [`${url}.ts`, `${url}/index.ts`]) {
     try {
-      return await nextResolve(`${specifier}.ts`, context);
+      return await nextResolve(candidate, context);
     } catch {
-      // Not a TypeScript sibling: fall through to the default resolution.
+      // Not this one: try the next candidate.
     }
+  }
+  return null;
+}
+
+export async function resolve(specifier, context, nextResolve) {
+  if (specifier.startsWith("@/") && !/\.[a-z]+$/i.test(specifier)) {
+    const found = await tryTypeScript(
+      new URL(specifier.slice(2), SRC).href,
+      context,
+      nextResolve,
+    );
+    if (found) return found;
+  }
+  if (
+    /^\.{1,2}\//.test(specifier) &&
+    !/\.[a-z]+$/i.test(specifier) &&
+    context.parentURL
+  ) {
+    const found = await tryTypeScript(
+      new URL(specifier, context.parentURL).href,
+      context,
+      nextResolve,
+    );
+    if (found) return found;
   }
   return nextResolve(specifier, context);
 }
