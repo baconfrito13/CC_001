@@ -135,6 +135,11 @@ export const EVENT_DICTIONARY = {
     plan: z.enum(PLAN_KEYS),
     reason: z.enum(CANCELLATION_REASONS),
   }),
+  // The account's own data (slice S-08, PRD section 9). Nothing identifies the account; deleting
+  // it says only whether a subscription had to be cancelled.
+  sample_project_opened: z.strictObject({ created: z.boolean() }),
+  account_export_requested: z.strictObject({ projects: z.number().int().nonnegative() }),
+  account_deleted: z.strictObject({ had_subscription: z.boolean() }),
 } as const;
 
 export type EventName = keyof typeof EVENT_DICTIONARY;

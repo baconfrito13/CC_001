@@ -236,10 +236,15 @@ describe("supabase storage adapter", () => {
       },
       async list(folder, options) {
         calls.push({ fn: "list", args: [folder, options] });
-        const names = [...files.keys()]
-          .filter((p) => p.startsWith(`${folder}/`))
-          .map((p) => ({ name: p.slice(folder.length + 1) }));
-        return { data: names.slice(0, options.limit), error: null };
+        // Like Supabase: the direct children only, a sub-folder having a null `id`.
+        const children = new Map<string, { name: string; id: string | null }>();
+        for (const p of files.keys()) {
+          if (!p.startsWith(`${folder}/`)) continue;
+          const rest = p.slice(folder.length + 1);
+          const [head = "", ...tail] = rest.split("/");
+          children.set(head, { name: head, id: tail.length === 0 ? `id:${p}` : null });
+        }
+        return { data: [...children.values()].slice(0, options.limit), error: null };
       },
       async createSignedUrl(path, expiresIn) {
         calls.push({ fn: "sign", args: [path, expiresIn] });
@@ -321,6 +326,30 @@ describe("supabase storage adapter", () => {
       await storage.removePrefix({ bucket: "uploads", prefix: `${USER}/${PROJECT}/` }),
     ).toBe(250);
     expect([...files.keys()]).toEqual([`${USER}/other/keep.pdf`]);
+  });
+
+  it("US-15: removePrefix of an account's folder reaches the files inside its project folders", async () => {
+    const { storage, files } = fakeBucket();
+    const OTHER_USER = "99999999-9999-4999-8999-999999999999";
+    for (let i = 0; i < 130; i += 1)
+      files.set(`${USER}/${PROJECT}/f${i}.pdf`, new Uint8Array([1]));
+    files.set(`${USER}/second/a.pdf`, new Uint8Array([1]));
+    files.set(`${USER}/second/b.rgeo`, new Uint8Array([1]));
+    files.set(`${OTHER_USER}/${PROJECT}/keep.pdf`, new Uint8Array([1]));
+    expect(await storage.removePrefix({ bucket: "uploads", prefix: `${USER}/` })).toBe(
+      132,
+    );
+    expect([...files.keys()]).toEqual([`${OTHER_USER}/${PROJECT}/keep.pdf`]);
+  });
+
+  it("US-15: removePrefix never loops when the provider keeps listing what it cannot remove", async () => {
+    const { storage } = fakeBucket({
+      list: async () => ({ data: [{ name: "ghost", id: null }], error: null }),
+    });
+    const error = await storage
+      .removePrefix({ bucket: "uploads", prefix: `${USER}/` })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(StorageError);
   });
 
   it("turns provider errors into StorageError without the provider's message", async () => {

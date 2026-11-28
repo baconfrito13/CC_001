@@ -23,7 +23,10 @@ export interface StorageBucketLike {
   list(
     path: string,
     options: { limit: number; offset: number },
-  ): PromiseLike<{ data: { name: string }[] | null; error: StorageFailure }>;
+  ): PromiseLike<{
+    data: { name: string; id?: string | null }[] | null;
+    error: StorageFailure;
+  }>;
   createSignedUrl(
     path: string,
     expiresIn: number,
@@ -41,6 +44,8 @@ export interface StorageClientLike {
 }
 
 const LIST_PAGE = 100;
+/** `<user>/<project>/<file>` is two folders deep: this is the guard against a runaway listing. */
+const MAX_FOLDER_DEPTH = 4;
 
 function fail(operation: string, error: NonNullable<StorageFailure>): never {
   throw new StorageError(operation, error.statusCode ?? "storage_error");
@@ -73,21 +78,38 @@ export function createSupabaseStorage(client: StorageClientLike): ObjectStorage 
       if (error) fail("remove", error);
     },
     async removePrefix({ bucket, prefix }) {
-      const folder = prefix.replace(/\/+$/, "");
-      let removed = 0;
-      // Always read the first page again: the previous page was just deleted.
-      for (;;) {
-        const { data, error } = await bucketOf(bucket).list(folder, {
-          limit: LIST_PAGE,
-          offset: 0,
-        });
-        if (error) fail("list", error);
-        const names = (data ?? []).map((entry) => `${folder}/${entry.name}`);
-        if (names.length === 0) return removed;
-        const { error: removeError } = await bucketOf(bucket).remove(names);
-        if (removeError) fail("remove", removeError);
-        removed += names.length;
-      }
+      // Supabase lists the direct children of a folder: files, and sub-folders (`id` null), which
+      // hold no object of their own. A folder is emptied from the inside, then it is gone.
+      const removeFolder = async (folder: string, depth: number): Promise<number> => {
+        if (depth > MAX_FOLDER_DEPTH) throw new StorageError("remove_prefix", "too_deep");
+        let removed = 0;
+        // Always read the first page again: what the previous round found was just deleted.
+        for (;;) {
+          const { data, error } = await bucketOf(bucket).list(folder, {
+            limit: LIST_PAGE,
+            offset: 0,
+          });
+          if (error) fail("list", error);
+          const entries = data ?? [];
+          if (entries.length === 0) return removed;
+          const before = removed;
+          for (const entry of entries) {
+            if (entry.id === null)
+              removed += await removeFolder(`${folder}/${entry.name}`, depth + 1);
+          }
+          const files = entries
+            .filter((entry) => entry.id !== null)
+            .map((entry) => `${folder}/${entry.name}`);
+          if (files.length > 0) {
+            const { error: removeError } = await bucketOf(bucket).remove(files);
+            if (removeError) fail("remove", removeError);
+            removed += files.length;
+          }
+          // A round that removed nothing would repeat forever: stop and let the caller retry.
+          if (removed === before) throw new StorageError("remove_prefix", "no_progress");
+        }
+      };
+      return removeFolder(prefix.replace(/\/+$/, ""), 0);
     },
     async createSignedUploadUrl({ bucket, path, now }): Promise<SignedUploadUrl> {
       const { data, error } = await bucketOf(bucket).createSignedUploadUrl(path);

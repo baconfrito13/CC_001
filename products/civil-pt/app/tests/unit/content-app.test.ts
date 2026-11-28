@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { accountCopy } from "@/content/app/account";
 import { authCopy } from "@/content/app/auth";
 import { billingCopy } from "@/content/app/billing";
 import { mapCopy } from "@/content/app/map";
@@ -23,6 +24,7 @@ describe.each([
   ["review", reviewCopy],
   ["map", mapCopy],
   ["billing", billingCopy],
+  ["account", accountCopy],
 ] as const)("%s copy (en and pt)", (_name, copy) => {
   const en = flatten(copy.en);
   const pt = flatten(copy.pt);

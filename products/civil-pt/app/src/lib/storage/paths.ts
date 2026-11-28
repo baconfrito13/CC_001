@@ -29,6 +29,11 @@ export function projectPrefix(userId: string, projectId: string): string {
   return `${id.parse(userId)}/${id.parse(projectId)}/`;
 }
 
+/** The folder that holds every file of an account: what erasing the account removes (US-15). */
+export function userPrefix(userId: string): string {
+  return `${id.parse(userId)}/`;
+}
+
 /** Throws unless `path` is exactly `<user>/<project>/<object>.<pdf|rgeo>` with uuids. */
 export function assertObjectPath(path: string): void {
   if (!OBJECT_PATH.test(path) || !path.split("/").every((part) => part.length > 0)) {
