@@ -3,13 +3,13 @@ import type { Dictionary } from "./types";
 /** European Portuguese (pt-PT). Avoid Brazilian forms: "utilizador", "ecrã", "equipa", "ficheiro". */
 export const pt: Dictionary = {
   meta: {
-    homeTitle: "{name}: medições em plantas PDF, com rasto até à folha",
+    homeTitle: "Medição de plantas PDF e mapa de quantidades | {name}",
     description:
-      "Medições em plantas PDF vetoriais: cada quantidade confirmada sobre o desenho e mapa de quantidades em Excel, com rasto até à folha.",
-    pricingTitle: "Preços",
+      "Mede plantas em PDF vetorial, mostra cada quantidade sobre o desenho e exporta o mapa de quantidades para Excel, com rasto até à folha. Pedir demonstração.",
+    pricingTitle: "Preços: Passe por concurso ou ao mês | {name}",
     pricingDescription:
-      "Passe por concurso ou subscrição mensal, em euros e sem fidelização. Preços sem IVA.",
-    ogCaption: "Medições em plantas PDF vetoriais",
+      "Passe por concurso ou subscrição mensal, em euros e sem fidelização. Escolha o lote de folhas que cabe no concurso. Preços sem IVA.",
+    ogCaption: "Cada quantidade, com rasto até à folha",
   },
   a11y: {
     skipToContent: "Saltar para o conteúdo principal",
@@ -31,53 +31,53 @@ export const pt: Dictionary = {
     eyebrow: "Para quem orça pavimentos, arranjos exteriores e redes",
     title: "Cada quantidade, com rasto até à folha",
     subtitle:
-      "O {name} lê plantas em PDF vetorial exportadas de CAD, mostra cada quantidade sobre o desenho para o utilizador confirmar e exporta o mapa de quantidades para Excel.",
+      "O {name} lê plantas em PDF vetorial exportadas de CAD, mostra cada quantidade sobre o desenho para confirmar e exporta o mapa de quantidades para Excel.",
     primaryCta: "Pedir demonstração",
     secondaryCta: "Ver como funciona",
-    note: "Só lê PDF vetorial exportado de CAD. Não lê DWG nem imagens digitalizadas.",
+    note: "Só lê PDF vetorial exportado de CAD. Não lê DWG nem PDF digitalizado.",
   },
   problem: {
-    title: "Medir à mão custa horas de trabalho qualificado",
-    intro:
-      "Quando chega um concurso, o prazo começa a contar e as peças desenhadas vêm em PDF.",
+    title: "Medir à mão custa horas, e o número tem de se defender",
+    intro: "Chega o concurso, o prazo começa a contar e as peças desenhadas vêm em PDF.",
     items: [
       {
-        title: "Medição manual",
-        body: "Áreas de pavimento, lancis, valetas e tubagens medidos um a um, entre o PDF, o AutoCAD e o Excel.",
+        title: "Horas de medição manual",
+        body: "Áreas de pavimento, lancis, valetas e tubagens medidos um a um, entre o PDF, o AutoCAD e o Excel, com o prazo a correr.",
       },
       {
-        title: "Quantidades difíceis de justificar",
-        body: "Apresentar um número ao diretor técnico ou ao fiscal sem saber de que desenho veio custa tempo e confiança.",
+        title: "Números difíceis de defender",
+        body: "Dar um número ao diretor técnico ou ao fiscal sem saber de que desenho veio custa tempo e confiança.",
       },
       {
-        title: "Prazos curtos",
-        body: "Entregar mais propostas em menos tempo é fácil de pedir e difícil de fazer sem deixar omissões.",
+        title: "Prazos que não esperam",
+        body: "Entregar mais propostas em menos tempo é fácil de pedir e difícil de cumprir sem deixar nada de fora.",
       },
     ],
   },
   features: {
     title: "O que o {name} faz",
-    intro: "Geometria lida do PDF, revista pelo utilizador antes de qualquer exportação.",
+    intro:
+      "A geometria é lida do PDF e revista pelo utilizador, sobre o desenho, antes de qualquer exportação.",
     items: [
       {
-        title: "Lê a geometria do PDF",
-        body: "Extrai a geometria vetorial de plantas exportadas de CAD, com a escala detetada ou definida pelo utilizador.",
+        title: "Quantidades lidas do desenho",
+        body: "Áreas, perímetros e comprimentos saem da geometria do PDF vetorial, convertidos para a escala da folha, sem medir à vista.",
       },
       {
-        title: "Confirma-se sobre o desenho",
-        body: "Cada grupo de elementos fica destacado na folha para aceitar ou rejeitar, com tabela e teclado.",
+        title: "Confirmação sobre o desenho",
+        body: "Cada grupo de elementos fica realçado na folha. Aceita-se ou rejeita-se ali mesmo, na tabela ou pelo teclado.",
       },
       {
-        title: "Mapa de quantidades em Excel",
-        body: "Capítulos, artigos e unidades editáveis, exportados com uma folha «Rasto» que liga cada quantidade à folha e ao grupo.",
+        title: "Excel com rasto",
+        body: "O mapa segue em capítulos, artigos e unidades, com uma folha «Rasto» que liga cada quantidade à folha e ao grupo.",
       },
       {
-        title: "Em pt-PT e em euros",
-        body: "Interface em português europeu e preços em euros, por concurso ou ao mês, sem fidelização.",
+        title: "Em português e em euros",
+        body: "Interface em pt-PT, terminologia de medições e preços em euros, por concurso ou ao mês, sem fidelização.",
       },
       {
         title: "Ficheiros guardados na UE",
-        body: "Os PDF ficam em armazenamento privado na UE e podem ser apagados a qualquer momento. Nesta versão, as peças não são enviadas a nenhum fornecedor de IA.",
+        body: "Os PDF ficam em armazenamento privado na UE e podem ser apagados. Nesta versão, as peças não seguem para nenhum fornecedor de IA.",
       },
       {
         title: "Diz o que não mede",
@@ -90,25 +90,26 @@ export const pt: Dictionary = {
     intro: "Do PDF ao mapa de quantidades em três passos.",
     steps: [
       {
-        title: "Carregue o PDF",
-        body: "Crie um projeto e carregue as peças desenhadas em PDF vetorial. O ficheiro segue direto para o armazenamento privado.",
+        title: "Carregar o PDF",
+        body: "Crie um projeto e carregue as peças desenhadas. O ficheiro segue direto para armazenamento privado.",
       },
       {
-        title: "Confirme sobre o desenho",
+        title: "Confirmar no desenho",
         body: "Verifique a escala, reveja cada grupo sobre a folha e aceite ou rejeite. A revisão é sempre do utilizador.",
       },
       {
-        title: "Exporte para Excel",
-        body: "Atribua os grupos a artigos e exporte o mapa de quantidades, com a folha «Rasto» para justificar cada número.",
+        title: "Exportar para Excel",
+        body: "Atribua os grupos a artigos e exporte o mapa, com a folha «Rasto» para justificar cada quantidade.",
       },
     ],
   },
   pricing: {
     title: "Preços por concurso ou ao mês",
     intro:
-      "Passe por concurso, com pagamento único, ou subscrição mensal. Sem fidelização.",
+      "Passe por concurso, com pagamento único, ou subscrição mensal. Em euros e sem fidelização.",
     teaserTitle: "Pague por concurso",
-    teaserIntro: "A partir de {price}, sem IVA.",
+    teaserIntro:
+      "Lotes de folhas a partir de {price}, sem IVA e sem subscrição obrigatória.",
     teaserCta: "Ver todos os preços",
     perMonth: "/ mês",
     perYear: "/ ano",
@@ -117,14 +118,14 @@ export const pt: Dictionary = {
     mostPopular: "Recomendado",
     ctaCheckout: "Escolher {plan}",
     ctaWaitlist: "Pedir demonstração",
-    ctaContact: "Contacte-nos",
+    ctaContact: "Falar connosco",
     redirecting: "A redirecionar para o pagamento...",
     checkoutError:
       "Não foi possível iniciar o pagamento. Tente novamente dentro de instantes.",
     checkoutNotConfigured:
       "O pagamento em linha ainda não está disponível. Peça uma demonstração e avisamos quando estiver.",
     checkoutSuccess:
-      "Obrigado! Recebemos o seu pagamento e a confirmação segue dentro de momentos.",
+      "Obrigado! Recebemos o pagamento e a confirmação segue dentro de momentos.",
     checkoutCancelled: "Pagamento cancelado. Não foi efetuada qualquer cobrança.",
     taxNote:
       "Preços em euros, sem IVA. O IVA aplicável, se existir, é indicado no pagamento.",
@@ -132,58 +133,62 @@ export const pt: Dictionary = {
   },
   faq: {
     title: "Perguntas frequentes",
-    intro:
-      "Não encontra a resposta de que precisa? Escreva-nos e responderemos o mais depressa possível.",
+    intro: "Não encontra a resposta de que precisa? Escreva-nos e respondemos.",
     items: [
       {
-        question: "O que é o {name}?",
+        question: "Que ficheiros lê e o que mede?",
         answer:
-          "Um assistente de medição para quem orça pavimentos, arranjos exteriores e redes. Lê plantas em PDF vetorial, mostra cada quantidade sobre o desenho para confirmar e exporta o mapa de quantidades para Excel.",
+          "Lê PDF vetorial exportado de CAD. Mede áreas, perímetros e comprimentos em planta (pavimentos, lancis, valetas, tubagens). Não lê DWG, imagens nem PDF digitalizado, e não mede volumes que dependem de perfis, cotas ou declives.",
       },
       {
-        question: "Que ficheiros lê?",
+        question: "Posso fiar-me nas quantidades?",
         answer:
-          "Apenas PDF vetorial exportado de CAD. Não lê DWG nem imagens ou PDF digitalizados.",
+          "A geometria é lida diretamente do PDF, mas a revisão é sempre do utilizador: cada grupo é confirmado sobre o desenho antes de exportar, e a folha «Rasto» do Excel mostra de onde vem cada número. O {name} não certifica medições.",
       },
       {
-        question: "O que mede?",
+        question: "Usa inteligência artificial?",
         answer:
-          "Áreas, perímetros e comprimentos em planta, como pavimentos, lancis, valetas e tubagens. Volumes que dependem de perfis, cotas e declives não são medidos.",
+          "Nesta versão, não. A geometria é lida diretamente do PDF vetorial, sem estimativas de um modelo de IA, e as peças não são enviadas a nenhum fornecedor de IA.",
       },
       {
-        question: "As quantidades são exatas?",
+        question: "Onde ficam os meus ficheiros?",
         answer:
-          "A geometria é lida do PDF, mas a revisão é sempre do utilizador: cada grupo tem de ser confirmado sobre o desenho antes de exportar. O {name} não certifica medições.",
+          "Em armazenamento privado na UE, acessível só à sua conta. Pode apagar um projeto a qualquer momento. Os ficheiros não são usados para treinar modelos de IA. Os detalhes estão na política de privacidade.",
       },
       {
-        question: "Como é o preço?",
+        question: "Quanto custa e o IVA?",
         answer:
-          "Passe por concurso, com pagamento único, ou subscrição mensal. Os valores estão na página de preços, em euros e sem IVA.",
+          "Os preços estão em euros e sem IVA, na página de preços. O IVA aplicável, se existir, é indicado no pagamento. Cada conta nova tem 5 folhas de avaliação, válidas 14 dias, sem cartão.",
       },
       {
-        question: "Como utilizam o meu endereço de e-mail?",
+        question: "Posso cancelar ou pedir reembolso?",
         answer:
-          "Apenas para o contactar sobre o {name}. Dá o seu consentimento explícito ao pedir a demonstração e pode retirá-lo a qualquer momento. Consulte a política de privacidade para mais informação.",
+          "A subscrição cancela-se em dois cliques e não há fidelização. Na primeira compra, reembolsa-se a pedido até 14 dias depois do pagamento: por inteiro se nenhuma folha foi usada, ou proporcionalmente às folhas por usar.",
       },
       {
-        question: "Utilizam cookies?",
+        question: "Já uso Bluebeam ou CYPE Arquimedes. Para que serve?",
         answer:
-          "Só se concordar. As ferramentas de análise são carregadas depois de aceitar e pode alterar a sua escolha a qualquer momento na ligação de definições de cookies, no rodapé.",
+          "O {name} não é software de orçamentação: não tem bases de preços nem exporta BC3 nesta versão. Serve para obter as quantidades de uma planta PDF vetorial, com rasto, e levá-las em Excel para a ferramenta que já usa.",
+      },
+      {
+        question: "O apoio e a interface estão em português?",
+        answer:
+          "Sim. A interface, a terminologia e o apoio por e-mail são em português europeu. Existe também uma versão em inglês da interface.",
       },
     ],
   },
   cta: {
-    title: "Veja o {name} em ação",
-    body: "Deixe o seu e-mail para pedir uma demonstração do {name}.",
+    title: "Veja uma folha sua medida no {name}",
+    body: "Deixe o e-mail para pedir uma demonstração. Se quiser, usamos uma folha de um concurso seu.",
   },
   waitlist: {
     emailLabel: "Endereço de e-mail",
     emailPlaceholder: "nome@empresa.pt",
     submit: "Pedir demonstração",
     submitting: "A enviar...",
-    consentPrefix: "Aceito receber e-mails sobre o {name} e li a ",
+    consentPrefix: "Aceito que me contactem sobre este pedido de demonstração e li a ",
     consentLinkText: "política de privacidade",
-    consentSuffix: ". Posso retirar o meu consentimento a qualquer momento.",
+    consentSuffix: ". Posso retirar o consentimento a qualquer momento.",
     errors: {
       emailRequired: "Indique o seu endereço de e-mail.",
       emailInvalid: "Indique um endereço de e-mail válido, por exemplo nome@exemplo.pt.",
@@ -194,8 +199,8 @@ export const pt: Dictionary = {
         "A lista de espera está temporariamente indisponível. Tente mais tarde.",
       summary: "Corrija o seguinte:",
     },
-    successTitle: "Pedido recebido!",
-    successBody: "Obrigado. Entraremos em contacto por e-mail sobre o {name}.",
+    successTitle: "Pedido recebido",
+    successBody: "Obrigado. Respondemos por e-mail para combinar a demonstração.",
   },
   consent: {
     regionLabel: "Preferências de cookies",
@@ -208,7 +213,7 @@ export const pt: Dictionary = {
   },
   footer: {
     blurb:
-      "O {name} lê plantas em PDF vetorial e entrega o mapa de quantidades, com rasto até à folha.",
+      "O {name} lê plantas em PDF vetorial e entrega o mapa de quantidades, com rasto até à folha. Feito em Portugal, em euros.",
     legalTitle: "Legal",
     contactTitle: "Contacto",
     copyright: "© {year} {company} · Todos os direitos reservados.",

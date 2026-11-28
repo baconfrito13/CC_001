@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { pricing } from "../../src/config/site";
-import { LEGAL_DOCS } from "./helpers";
+import { fill } from "../../src/lib/format";
+import { COPY, LEGAL_DOCS, LOCALES, site } from "./helpers";
 
 test.describe("SEO and metadata routes", () => {
   test("sitemap.xml lists every locale URL with hreflang alternates", async ({
@@ -17,6 +18,19 @@ test.describe("SEO and metadata routes", () => {
     expect(xml).toContain('hreflang="pt-PT"');
     expect(xml).toContain('hreflang="x-default"');
     expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+  });
+
+  test("home and pricing carry the final copy's <title> once, with the brand and no template leftovers", async ({
+    page,
+  }) => {
+    for (const locale of LOCALES) {
+      const dict = COPY[locale.code];
+      await page.goto(`/${locale.code}`);
+      await expect(page).toHaveTitle(fill(dict.meta.homeTitle, { name: site.name }));
+      await page.goto(`/${locale.code}/pricing`);
+      await expect(page).toHaveTitle(fill(dict.meta.pricingTitle, { name: site.name }));
+      expect(await page.title()).not.toContain("{");
+    }
   });
 
   test("robots.txt blocks /api and links the sitemap", async ({ request }) => {

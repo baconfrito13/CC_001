@@ -4,7 +4,7 @@ import { dictionaries } from "@/content";
 import { en } from "@/content/en";
 import { pt } from "@/content/pt";
 import { fill, formatPrice } from "@/lib/format";
-import { LEGAL_DOCS, readLegalSource } from "@/lib/legal";
+import { getPublishedLegalDocs, readLegalSource } from "@/lib/legal";
 
 /** Flatten a dictionary to `path -> string` so locales can be compared key by key. */
 function flatten(
@@ -106,11 +106,58 @@ describe("dictionaries", () => {
         expect(value, key).not.toMatch(odr);
     }
     for (const locale of supportedLocales) {
-      for (const doc of LEGAL_DOCS) {
+      for (const doc of getPublishedLegalDocs()) {
         expect(readLegalSource(locale, doc), `${locale}/${doc}`).not.toMatch(odr);
       }
     }
     expect(JSON.stringify(config)).not.toMatch(odr);
+  });
+
+  it("keeps the search titles within 60 characters and the descriptions within 160 (final copy, brand filled in)", () => {
+    for (const locale of supportedLocales) {
+      const { meta } = dictionaries[locale];
+      const name = config.site.name;
+      for (const title of [meta.homeTitle, meta.pricingTitle]) {
+        expect(fill(title, { name }).length, `${locale}: ${title}`).toBeLessThanOrEqual(
+          60,
+        );
+      }
+      for (const text of [meta.description, meta.pricingDescription]) {
+        expect(fill(text, { name }).length, `${locale}: ${text}`).toBeLessThanOrEqual(
+          160,
+        );
+      }
+    }
+  });
+
+  it("writes the whole <title> in the copy: one brand mention, never a template double", () => {
+    for (const locale of supportedLocales) {
+      const { meta } = dictionaries[locale];
+      for (const title of [meta.homeTitle, meta.pricingTitle]) {
+        expect(title.match(/\{name\}/g) ?? [], `${locale}: ${title}`).toHaveLength(1);
+      }
+    }
+  });
+
+  it("makes none of the claims the claims register forbids (marketing/copy/messaging.md section 6)", () => {
+    const forbidden = [
+      /\d+\s?%/, // accuracy percentages
+      /certificad|certified/i,
+      /\bCCP\b|erros e omissões|errors and omissions/i,
+      /dados só na UE|data only in the EU/i,
+    ];
+    const ai = /\bIA\b|\bAI\b|inteligência artificial|artificial intelligence/i;
+    const negation = /\b(não|nenhum|sem)\b|\b(not|no|without)\b/i;
+    for (const locale of supportedLocales) {
+      for (const [key, value] of Object.entries(flatten(dictionaries[locale]))) {
+        if (key.startsWith("withdrawal.") || key.startsWith("legal.")) continue;
+        if (key.endsWith(".question")) continue; // a question may name AI; its answer must deny it
+        for (const pattern of forbidden)
+          expect(value, `${locale} ${key}`).not.toMatch(pattern);
+        // This version has no AI: the copy may only say so, never claim it.
+        if (ai.test(value)) expect(value, `${locale} ${key}`).toMatch(negation);
+      }
+    }
   });
 
   it("covers every locale for every plan", () => {

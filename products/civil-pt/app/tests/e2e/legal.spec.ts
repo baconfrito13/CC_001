@@ -23,11 +23,15 @@ test.describe("legal pages", () => {
         expect(text.includes(site.name) || text.includes(config.company.legalName)).toBe(
           true,
         );
-        expect(text).toMatch(
-          locale.code === "en"
-            ? /Template — replaced by the factory legal phase/
-            : /Modelo — substituído pela fase legal da fábrica/,
+        // Final text from the legal phase: not a starter template, not a draft left over.
+        expect(text).not.toMatch(
+          /Template — replaced by the factory legal phase|Modelo — substituído pela fase legal da fábrica/,
         );
+        expect(text).not.toMatch(/\bTODO\b|\bFIXME\b|lorem ipsum|Acme/i);
+        // The page has one h1 and the document's own title is it.
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+        // The contact addresses the documents promise come from the configuration.
+        expect(text).toContain(config.contact.privacyEmail);
       });
     }
   }
@@ -41,7 +45,9 @@ test.describe("legal pages", () => {
       main.getByRole("link", { name: "https://www.livroreclamacoes.pt" }),
     ).toHaveAttribute("href", "https://www.livroreclamacoes.pt");
     await expect(main.getByRole("link", { name: "https://www.cnpd.pt" })).toBeVisible();
-    await expect(main.getByText(config.legal.ralEntityName).first()).toBeVisible();
+    // Alternative dispute resolution is a consumer matter: B2B only, the notice leaves it out.
+    if (config.legal.sellsToConsumers)
+      await expect(main.getByText(config.legal.ralEntityName).first()).toBeVisible();
   });
 
   test("dates are written out in the reader's language", async ({ page }) => {

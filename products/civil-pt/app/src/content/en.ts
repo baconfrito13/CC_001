@@ -2,13 +2,13 @@ import type { Dictionary } from "./types";
 
 export const en: Dictionary = {
   meta: {
-    homeTitle: "{name}: quantity takeoff from PDF plans, traced to the sheet",
+    homeTitle: "Quantity takeoff from PDF plans, with a trace | {name}",
     description:
-      "Rastoplan measures vector PDF plans, shows every quantity on the drawing and exports the bill of quantities to Excel, with a trace to the sheet.",
-    pricingTitle: "Pricing",
+      "Measures vector PDF plans, shows every quantity on the drawing and exports the bill of quantities to Excel, with a trace to the sheet. Request a demo.",
+    pricingTitle: "Pricing: per-tender pass or monthly | {name}",
     pricingDescription:
-      "Per-tender pass or monthly subscription, in euros with no lock-in. Prices exclude VAT.",
-    ogCaption: "Takeoff from vector PDF plans",
+      "A per-tender pass or a monthly plan, in euros with no lock-in. Pick the sheet bundle that fits the tender. Prices exclude VAT.",
+    ogCaption: "Every quantity, traced to the sheet",
   },
   a11y: {
     skipToContent: "Skip to main content",
@@ -33,53 +33,54 @@ export const en: Dictionary = {
       "{name} reads vector PDF plans exported from CAD, shows each quantity on the drawing for you to confirm, and exports the bill of quantities to Excel.",
     primaryCta: "Request a demo",
     secondaryCta: "See how it works",
-    note: "Reads vector PDF exported from CAD only. It does not read DWG or scanned images.",
+    note: "Reads vector PDF exported from CAD only. It does not read DWG or scanned PDF.",
   },
   problem: {
-    title: "Measuring by hand costs hours of skilled work",
-    intro: "When a tender arrives the clock starts, and the drawings come as PDF.",
+    title: "Measuring by hand costs hours, and the number must hold up",
+    intro: "The tender lands, the clock starts, and the drawings arrive as PDF.",
     items: [
       {
-        title: "Manual takeoff",
-        body: "Paving areas, kerbs, drainage channels and pipes measured one by one, between the PDF, AutoCAD and Excel.",
+        title: "Hours of manual takeoff",
+        body: "Paving areas, kerbs, drainage channels and pipes measured one by one across the PDF, AutoCAD and Excel, with the deadline running.",
       },
       {
-        title: "Quantities that are hard to justify",
-        body: "Handing a number to the technical director or the supervisor without knowing which drawing it came from costs time and trust.",
+        title: "Hard-to-defend numbers",
+        body: "Handing a figure to the technical director or the supervisor without knowing which drawing it came from costs time and trust.",
       },
       {
-        title: "Short deadlines",
-        body: "Sending more bids in less time is easy to ask for and hard to do without leaving omissions.",
+        title: "Deadlines that do not wait",
+        body: "Sending more bids in less time is easy to ask for and hard to deliver without leaving something out.",
       },
     ],
   },
   features: {
     title: "What {name} does",
-    intro: "Geometry read from the PDF, reviewed by you before anything is exported.",
+    intro:
+      "Geometry is read from the PDF and reviewed by you, on the drawing, before anything is exported.",
     items: [
       {
-        title: "Reads the geometry of the PDF",
-        body: "Extracts vector geometry from plans exported from CAD, with the scale detected or set by you.",
+        title: "Quantities read from the drawing",
+        body: "Areas, perimeters and lengths come from the vector PDF's geometry, converted to the sheet's scale, with no measuring by eye.",
       },
       {
         title: "Confirmed on the drawing",
-        body: "Each group of elements is highlighted on the sheet to accept or reject, with a table and keyboard support.",
+        body: "Each group of elements is highlighted on the sheet. Accept or reject it right there, in the table or from the keyboard.",
       },
       {
-        title: "Bill of quantities in Excel",
-        body: "Editable chapters, items and units, exported with a Trace sheet that links each quantity to its sheet and group.",
+        title: "Excel with a trace",
+        body: 'The bill of quantities comes in chapters, items and units, with a "Trace" sheet that links every quantity to its sheet and group.',
       },
       {
-        title: "In European Portuguese and euros",
-        body: "A Portuguese interface and prices in euros, per tender or per month, with no lock-in.",
+        title: "Portuguese-first, in euros",
+        body: "Interface in European Portuguese or English, Portuguese measurement terms and prices in euros, per tender or monthly, with no lock-in.",
       },
       {
         title: "Files stored in the EU",
-        body: "PDFs are kept in private storage in the EU and can be deleted at any time. In this version, your drawings are not sent to any AI provider.",
+        body: "PDFs sit in private EU storage and can be deleted. In this version, your drawings are not sent to any AI provider.",
       },
       {
-        title: "Says what it does not measure",
-        body: "Images, scans and DWG files are refused with a clear message. Volumes that depend on cross-sections are out of scope.",
+        title: "Honest about its limits",
+        body: "Images, scans and DWG are refused with a clear message. Volumes that depend on cross-sections are left out.",
       },
     ],
   },
@@ -89,94 +90,101 @@ export const en: Dictionary = {
     steps: [
       {
         title: "Upload the PDF",
-        body: "Create a project and upload the drawings as vector PDF. The file goes straight to private storage.",
+        body: "Create a project and upload the drawings. The file goes straight to private storage.",
       },
       {
         title: "Confirm on the drawing",
-        body: "Check the scale, review each group on the sheet and accept or reject it. The review is always yours.",
+        body: "Check the scale, review each group on the sheet and accept or reject. The review is always yours.",
       },
       {
         title: "Export to Excel",
-        body: "Assign the groups to items and export the bill of quantities, with the Trace sheet to justify every number.",
+        body: "Assign groups to items and export the bill, with the Trace sheet to justify every quantity.",
       },
     ],
   },
   pricing: {
     title: "Pricing per tender or per month",
-    intro: "A pass per tender, paid once, or a monthly subscription. No lock-in.",
+    intro:
+      "A per-tender pass with one payment, or a monthly plan. In euros, with no lock-in.",
     teaserTitle: "Pay per tender",
-    teaserIntro: "From {price}, excluding VAT.",
-    teaserCta: "See all prices",
+    teaserIntro:
+      "Sheet bundles from {price}, excluding VAT, with no subscription required.",
+    teaserCta: "See all pricing",
     perMonth: "/ month",
     perYear: "/ year",
     oneTime: "one-time payment",
     free: "Free",
     mostPopular: "Recommended",
-    ctaCheckout: "Get {plan}",
+    ctaCheckout: "Choose {plan}",
     ctaWaitlist: "Request a demo",
-    ctaContact: "Contact us",
+    ctaContact: "Talk to us",
     redirecting: "Redirecting to checkout...",
-    checkoutError: "We could not start the checkout. Please try again in a moment.",
+    checkoutError: "We could not start the payment. Please try again in a moment.",
     checkoutNotConfigured:
-      "Online checkout is not available yet. Request a demo and we will let you know.",
+      "Online payment is not available yet. Request a demo and we will let you know when it is.",
     checkoutSuccess:
-      "Thank you! Your payment was received and a confirmation is on its way.",
-    checkoutCancelled: "Checkout cancelled. You have not been charged.",
-    taxNote:
-      "Prices in euros, excluding VAT. Applicable VAT, if any, is shown at checkout.",
+      "Thank you! We received your payment and the confirmation follows in a moment.",
+    checkoutCancelled: "Payment cancelled. You have not been charged.",
+    taxNote: "Prices in euros, excluding VAT. Any VAT that applies is shown at checkout.",
     included: "What is included",
   },
   faq: {
     title: "Frequently asked questions",
-    intro: "Can't find the answer you need? Write to us and we will get back to you.",
+    intro: "Cannot find the answer you need? Write to us and we will reply.",
     items: [
       {
-        question: "What is {name}?",
+        question: "What files does it read, and what does it measure?",
         answer:
-          "A measurement assistant for estimators of paving, landscaping and utility works. It reads vector PDF plans, shows each quantity on the drawing for you to confirm, and exports the bill of quantities to Excel.",
+          "It reads vector PDF exported from CAD. It measures areas, perimeters and lengths on plan (paving, kerbs, channels, pipes). It does not read DWG, images or scanned PDF, and it does not measure volumes that depend on sections, levels or slopes.",
       },
       {
-        question: "Which files does it read?",
+        question: "Can I rely on the quantities?",
         answer:
-          "Only vector PDF exported from CAD. It does not read DWG files, images or scanned PDFs.",
+          'The geometry is read straight from the PDF, but the review is always yours. You confirm each group on the drawing before exporting, and the Excel "Trace" sheet shows where each number comes from. {name} does not certify measurements.',
       },
       {
-        question: "What does it measure?",
+        question: "Does it use artificial intelligence?",
         answer:
-          "Areas, perimeters and lengths on plan, such as paving, kerbs, channels and pipes. Volumes that depend on cross-sections, levels and slopes are not measured.",
+          "Not in this version. Geometry is read directly from the vector PDF, with no estimates from an AI model, and your drawings are not sent to any AI provider.",
       },
       {
-        question: "Are the quantities exact?",
+        question: "Where are my files stored?",
         answer:
-          "The geometry is read from the PDF, but the review is always yours: every group must be confirmed on the drawing before export. {name} does not certify measurements.",
+          "In private storage in the EU, accessible only to your account. You can delete a project at any time. Files are not used to train AI models. Details are in the privacy policy.",
       },
       {
-        question: "How does pricing work?",
+        question: "What does it cost, and what about VAT?",
         answer:
-          "A pass per tender, paid once, or a monthly subscription. The amounts are on the pricing page, in euros and excluding VAT.",
+          "Prices are in euros and exclude VAT, on the pricing page. Any VAT that applies is shown at checkout. Every new account gets 5 evaluation sheets, valid for 14 days, with no card needed.",
       },
       {
-        question: "How do you use my email address?",
+        question: "Can I cancel or get a refund?",
         answer:
-          "Only to contact you about {name}. You give explicit consent when you request the demo, and you can withdraw it at any time. See our privacy policy for details.",
+          "A subscription cancels in two clicks with no lock-in. On a first purchase, refunds are made on request within 14 days of payment: in full if no sheet was used, or pro rata to the unused sheets.",
       },
       {
-        question: "Do you use cookies?",
+        question: "I already use Bluebeam or CYPE Arquimedes. What is this for?",
         answer:
-          "Only if you agree. Analytics tools load after you accept, and you can change your choice at any time from the cookie settings link in the footer.",
+          "{name} is not estimating software: it has no price databases and does not export BC3 in this version. It gets the quantities from a vector PDF plan, with a trace, and hands them over in Excel to the tool you already use.",
+      },
+      {
+        question: "Are support and the interface available in Portuguese?",
+        answer:
+          "Yes. The interface, the terminology and e-mail support are in European Portuguese. The interface is also available in English.",
       },
     ],
   },
   cta: {
-    title: "See {name} in action",
-    body: "Leave your email to request a demo of {name}.",
+    title: "See one of your sheets measured in {name}",
+    body: "Leave your e-mail to request a demo. If you like, we can use a sheet from one of your tenders.",
   },
   waitlist: {
     emailLabel: "Email address",
     emailPlaceholder: "name@company.com",
     submit: "Request a demo",
     submitting: "Sending...",
-    consentPrefix: "I agree to receive emails about {name} and accept the ",
+    consentPrefix:
+      "I agree to be contacted about this demo request, and I have read the ",
     consentLinkText: "privacy policy",
     consentSuffix: ". I can withdraw my consent at any time.",
     errors: {
@@ -188,8 +196,8 @@ export const en: Dictionary = {
       unavailable: "The waitlist is temporarily unavailable. Please try again later.",
       summary: "Please fix the following:",
     },
-    successTitle: "Request received!",
-    successBody: "Thank you. We will contact you by email about {name}.",
+    successTitle: "Request received",
+    successBody: "Thank you. We will reply by email to arrange the demo.",
   },
   consent: {
     regionLabel: "Cookie preferences",
@@ -202,7 +210,7 @@ export const en: Dictionary = {
   },
   footer: {
     blurb:
-      "{name} reads vector PDF plans and delivers the bill of quantities, traced to the sheet.",
+      "{name} reads vector PDF plans and delivers the bill of quantities, traced to the sheet. Made in Portugal, priced in euros.",
     legalTitle: "Legal",
     contactTitle: "Contact",
     copyright: "© {year} {company} · All rights reserved.",

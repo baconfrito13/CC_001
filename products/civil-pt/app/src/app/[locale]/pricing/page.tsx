@@ -20,17 +20,14 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { locale } = await params;
   if (!isLocale(locale) || !features.pricing) return {};
   const dict = getDictionary(locale);
+  // The final copy writes the whole <title>, brand included ("... | {name}"), like the home page.
+  const title = fill(dict.meta.pricingTitle, { name: site.name });
   const description = fill(dict.meta.pricingDescription, { name: site.name });
   return {
-    title: dict.meta.pricingTitle,
+    title: { absolute: title },
     description,
     alternates: buildAlternates(locale, "/pricing"),
-    ...buildSocialMetadata(
-      locale,
-      "/pricing",
-      `${dict.meta.pricingTitle} | ${site.name}`,
-      description,
-    ),
+    ...buildSocialMetadata(locale, "/pricing", title, description),
   };
 }
 

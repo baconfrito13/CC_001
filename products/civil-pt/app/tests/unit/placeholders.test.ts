@@ -1,11 +1,10 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { config, defaultLocale, supportedLocales } from "@/config/site";
 import {
   getPublishedLegalDocs,
   LEGAL_CONTENT_DIR,
-  LEGAL_DOCS,
   readLegalSource,
   renderLegalDoc,
   renderLegalMarkdown,
@@ -139,27 +138,33 @@ describe("legal documents", () => {
     ).toThrow(/contact\.phone/);
   });
 
-  it("ships every document in every locale, and nothing else", () => {
+  it("ships exactly the published documents in every locale, and nothing else", () => {
+    // B2B only: `withdrawal` is not published, so no starter template for it may linger.
     for (const locale of supportedLocales) {
       const files = readdirSync(path.join(LEGAL_CONTENT_DIR, locale)).sort();
-      expect(files).toEqual(LEGAL_DOCS.map((doc) => `${doc}.md`).sort());
+      expect(files).toEqual(
+        getPublishedLegalDocs()
+          .map((doc) => `${doc}.md`)
+          .sort(),
+      );
     }
   });
 
   for (const locale of supportedLocales) {
-    for (const doc of LEGAL_DOCS) {
-      it(`renders ${locale}/${doc} completely, marked as a template`, () => {
+    for (const doc of getPublishedLegalDocs()) {
+      it(`renders ${locale}/${doc} completely, as final text and not as a template`, () => {
         const source = readLegalSource(locale, doc);
-        const firstLine = source.split("\n")[0] ?? "";
-        expect(firstLine).toMatch(
-          locale === "en"
-            ? /Template — replaced by the factory legal phase/
-            : /Modelo — substituído pela fase legal da fábrica/,
+        expect(source, "starter template banner").not.toMatch(
+          /Template — replaced by the factory legal phase|Modelo — substituído pela fase legal da fábrica/,
         );
+        expect(source, "starter sample company").not.toMatch(/Acme|acme\.example/);
+        expect(source, "unfinished text").not.toMatch(/\bTODO\b|\bFIXME\b|lorem ipsum/i);
 
         const html = renderLegalDoc(locale, doc);
         expect(html).not.toMatch(/\{\{|\}\}/);
-        expect(html).toContain("<h1>");
+        expect(html.match(/<h1>/g) ?? [], "exactly one <h1>").toHaveLength(1);
+        // The factory comment on the first line (a markdown reference definition) never shows.
+        expect(html).not.toMatch(/factory agent|agente da fábrica/i);
         // Each document names the product or the company (legal-notice only the company).
         expect(
           html.includes(config.site.name) || html.includes(config.company.legalName),
@@ -168,12 +173,54 @@ describe("legal documents", () => {
     }
   }
 
-  it("cites the complaints book, the RAL entity and the supervisory authority where required", () => {
+  // The legal phase owns `legal/public/`; the app serves a verbatim copy. In this repository
+  // the originals sit next to the app, so a changed original that was not copied fails here.
+  const finalDir = path.resolve(
+    LEGAL_CONTENT_DIR,
+    "..",
+    "..",
+    "..",
+    "..",
+    "legal",
+    "public",
+  );
+  it.runIf(existsSync(finalDir))(
+    "serves exactly the final documents of the legal phase (legal/public)",
+    () => {
+      for (const locale of supportedLocales) {
+        for (const doc of getPublishedLegalDocs()) {
+          const original = readFileSync(
+            path.join(finalDir, `${doc}.${locale}.md`),
+            "utf8",
+          );
+          expect(readLegalSource(locale, doc), `${locale}/${doc}`).toBe(original);
+        }
+      }
+    },
+  );
+
+  it("every {{placeholder}} used by a document is a documented key", () => {
+    const keys = new Set<string>(PLACEHOLDER_KEYS);
+    for (const locale of supportedLocales) {
+      for (const doc of getPublishedLegalDocs()) {
+        const used = readLegalSource(locale, doc).matchAll(
+          /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g,
+        );
+        for (const match of used)
+          expect(keys.has(match[1] ?? ""), `${locale}/${doc}: ${match[0]}`).toBe(true);
+      }
+    }
+  });
+
+  it("cites the complaints book and the supervisory authority, and the RAL entity when selling to consumers", () => {
     for (const locale of supportedLocales) {
       const notice = renderLegalDoc(locale, "legal-notice");
       expect(notice).toContain("https://www.livroreclamacoes.pt");
-      expect(notice).toContain(config.legal.ralEntityName);
       expect(notice).toContain(config.legal.supervisoryAuthorityUrl);
+      // Alternative dispute resolution (DL 144/2015) is a consumer matter: the B2B notice leaves
+      // it out on purpose, and a switch to consumer sales has to bring it back (legal phase).
+      if (config.legal.sellsToConsumers)
+        expect(notice).toContain(config.legal.ralEntityName);
     }
   });
 
