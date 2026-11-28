@@ -69,6 +69,13 @@ export class MemoryObjectStorage implements ObjectStorage {
     return removed;
   }
 
+  /** Test helper: the objects under a prefix, as `<bucket>/<path>` (the e2e proves an erasure). */
+  keysUnder(prefix: string): string[] {
+    return [...this.objects.keys()].filter((key) =>
+      key.split("/").slice(1).join("/").startsWith(prefix),
+    );
+  }
+
   /** Test helper: how many objects does a bucket hold? */
   count(bucket: Bucket): number {
     return [...this.objects.keys()].filter((key) => key.startsWith(`${bucket}/`)).length;

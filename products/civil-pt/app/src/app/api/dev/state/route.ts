@@ -52,6 +52,21 @@ export async function GET(request: Request) {
   const storage = await getObjectStorage();
   if (!isMemoryObjectStorage(storage)) return problem(404, "not_found");
 
+  // `?files=<email>`: the objects (as `<bucket>/<path>`) that account owns, so a test can check
+  // after an erasure (US-15) that every one of them is gone, by asking for each with `?object=`.
+  const filesOf = new URL(request.url).searchParams.get("files");
+  if (filesOf !== null) {
+    const store = await getDataStore();
+    const user = isMemoryDataStore(store)
+      ? store.directory.findByEmail(filesOf)
+      : undefined;
+    if (!(isMemoryDataStore(store) && user)) return problem(404, "not_found");
+    return Response.json(
+      { objects: storage.keysUnder(`${user.id}/`) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   // `?object=uploads/<path>`: does that one object exist? (The counts below are global, which
   // parallel tests cannot rely on.)
   const object = new URL(request.url).searchParams.get("object");

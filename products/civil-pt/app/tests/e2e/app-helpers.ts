@@ -9,12 +9,14 @@ import {
   poorStyleSheet38k,
   rasterOnly,
 } from "../../fixtures/sheets";
+import { accountCopy } from "../../src/content/app/account";
 import { authCopy } from "../../src/content/app/auth";
 import { billingCopy } from "../../src/content/app/billing";
 import { projectsCopy } from "../../src/content/app/projects";
 import { reviewCopy } from "../../src/content/app/review";
 
 export const T = {
+  account: accountCopy,
   auth: authCopy,
   projects: projectsCopy,
   review: reviewCopy,
@@ -368,7 +370,7 @@ export async function activationOf(page: Page, email: string) {
   return (await response.json()) as { activated: boolean; at: string | null };
 }
 
-/** Make a project the sample one, which US-11 will do itself (test mode only). */
+/** Make a project the sample one, as the old tests of US-05.4 do (test mode only). */
 export async function markSample(page: Page, projectId: string) {
   const response = await page.request.post("/api/dev/sample", { data: { projectId } });
   expect(response.status()).toBe(200);
