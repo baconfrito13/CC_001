@@ -50,6 +50,7 @@ const BodySchema = z.discriminatedUnion("action", [
     amountMinor: z.number().int().positive().optional(),
   }),
   z.strictObject({ action: z.literal("fill_founder_slots") }),
+  z.strictObject({ action: z.literal("reset_founder_slots") }),
   z.strictObject({
     action: z.literal("age"),
     email: z.string().min(3).max(200),
@@ -91,6 +92,13 @@ export async function POST(request: Request) {
       taken += 1;
     }
     return Response.json({ ok: true, taken }, noStore);
+  }
+
+  if (body.action === "reset_founder_slots") {
+    // The opposite of the above: every place is free again, so a test that needs the launch price
+    // does not depend on what an earlier test or an earlier run of the suite left taken (D-005).
+    store.ledger.clearFounders();
+    return Response.json({ ok: true }, noStore);
   }
 
   const user = store.directory.findByEmail(body.email);
