@@ -57,7 +57,9 @@
       "summary": "4/4 fatias; checks verdes"
     },
     "qa": {
-      "status": "pending"
+      "status": "in_progress",
+      "started": "2026-11-28",
+      "started_at": "2026-11-28T23:36:34Z"
     },
     "legal": {
       "status": "done",

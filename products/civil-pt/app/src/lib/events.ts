@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { CANCELLATION_REASONS, PLAN_KEYS } from "@/lib/billing/plans";
 import { logger } from "@/lib/core/logger";
+import { devRoutesEnabled } from "@/lib/dev";
 import { ENGINE_ERROR_CODES } from "@/lib/engine/errors";
+import { getEnv } from "@/lib/env";
 
 /**
  * Product events emitted by the server (docs/02-product.md section 9).
@@ -215,13 +217,20 @@ export function createTracker(
 }
 
 const SLOT = Symbol.for("rastoplan.events");
+const TEST_MODE_EVENT_WINDOW = 50_000;
 type Slot = { [SLOT]?: { tracker: Tracker; memory: MemoryEventSink } };
 
 /** The process-wide tracker (shared by every route bundle through globalThis). */
 export function getEvents(): { tracker: Tracker; memory: MemoryEventSink } {
   const holder = globalThis as unknown as Slot; // reason: attaching a private symbol slot
   if (!holder[SLOT]) {
-    const memory = new MemoryEventSink();
+    // `/api/dev/state` shows this buffer to the e2e tests, which count an event before and after
+    // an action. On a server that stays up, the 200 most recent events of every kind are a window
+    // that slides while they count, so the count of one kind can stay put or even drop (D-005):
+    // test mode keeps a window no suite fills. Production keeps the small one (it is only a buffer).
+    const memory = new MemoryEventSink(
+      devRoutesEnabled(getEnv()) ? TEST_MODE_EVENT_WINDOW : undefined,
+    );
     holder[SLOT] = {
       memory,
       tracker: createTracker([logEventSink(), memory], {
