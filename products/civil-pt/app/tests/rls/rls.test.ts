@@ -235,6 +235,7 @@ beforeAll(async () => {
     insert into public.billing_customers (user_id, stripe_customer_id) values
       ('${ANA}', 'cus_rls_ana'), ('${BRUNO}', 'cus_rls_bruno');
     insert into public.stripe_events (id, type) values ('evt_rls_1', 'invoice.paid');
+    insert into public.deleted_customers (stripe_customer_id) values ('cus_rls_erased');
     insert into public.rate_limits (key, window_start, count) values ('rls', now(), 1);
     insert into public.auth_attempts (email_hash, failed) values ('rls-hash', 2);
     insert into public.signup_ip_daily (ip_hash, day, count) values ('rls-ip', current_date, 1);
