@@ -51,16 +51,13 @@ test.describe("US-04 in English", () => {
     expect(await seriousViolations(page)).toEqual([]);
   });
 
-  test("an image-only sheet and a failed run explain themselves in English", async ({
-    page,
-  }) => {
+  test("an image-only sheet says in English why it has no vectors", async ({ page }) => {
     await signInViaApi(page, newEmail(), "en");
     const project = await createProject(page, "Scans", "en");
     await page.goto(project.url);
     await chooseFile(page, fileOf("scan.pdf", scannedPlan()), "en");
     const sheet = page.getByTestId("sheet-card");
     await expect(sheet).toHaveCount(1, { timeout: 15_000 });
-    const sheetId = (await sheetStates(page, project.id))[0]?.id ?? "";
     await sheet.getByLabel(copy.scale.select, { exact: true }).selectOption("100");
     await sheet.getByRole("button", { name: copy.scale.confirm }).click();
     await expect(sheet.getByText("Scale 1:100 saved.")).toBeVisible();
@@ -71,10 +68,24 @@ test.describe("US-04 in English", () => {
       timeout: 15_000,
     });
     await expect(sheet).toContainText(copy.process.outcome.raster);
+  });
 
+  test("a failed run says in English that nothing was deducted", async ({ page }) => {
+    await signInViaApi(page, newEmail(), "en");
+    const project = await createProject(page, "House T3", "en");
+    await page.goto(project.url);
+    await chooseFile(page, fileOf("plan.pdf", plan(1)), "en");
+    const sheet = page.getByTestId("sheet-card");
+    await expect(sheet).toHaveCount(1, { timeout: 15_000 });
+    const sheetId = (await sheetStates(page, project.id))[0]?.id ?? "";
     await controlSheet(page, sheetId, "fail");
-    await sheet.getByRole("button", { name: copy.process.again, exact: true }).click();
-    await expect(status).toHaveText(copy.process.status.failed, { timeout: 15_000 });
+    await sheet.getByRole("button", { name: copy.process.button, exact: true }).click();
+    await expect(sheet.getByTestId("sheet-status")).toHaveText(
+      copy.process.status.failed,
+      {
+        timeout: 15_000,
+      },
+    );
     await expect(sheet).toContainText(copy.process.outcome.failed);
     expect(await seriousViolations(page)).toEqual([]);
   });
