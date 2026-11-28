@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logger } from "@/lib/core/logger";
 
 /**
  * Product events emitted by the server (docs/02-product.md section 9).
@@ -116,10 +117,7 @@ export function getEvents(): { tracker: Tracker; memory: MemoryEventSink } {
     holder[SLOT] = {
       memory,
       tracker: createTracker([logEventSink(), memory], {
-        onInvalid: (name) =>
-          console.error(
-            JSON.stringify({ level: "error", msg: "event_invalid", event: name }),
-          ),
+        onInvalid: (name) => logger.error("event_invalid", { error_code: name }),
       }),
     };
   }

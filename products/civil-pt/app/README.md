@@ -78,6 +78,7 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
 | `GET /api/dev/mailbox?to=<email>` | the last email sent to that address (the sign-in code and link) |
 | `PUT/GET /api/dev/storage/<bucket>/<path>?exp&sig&op` | stands in for Supabase Storage: the signed URLs of the memory adapter point here |
 | `GET /api/dev/state[?object=<bucket>/<path>]` | object counts and the recent server events, or whether one object exists |
+| `POST /api/dev/state` `{projectId, backdateUploadsSeconds}` | makes the unfinished uploads of ONE project look older (the e2e cannot wait 10 minutes) |
 
 ## Sign-in, projects and uploads (slice S-03)
 

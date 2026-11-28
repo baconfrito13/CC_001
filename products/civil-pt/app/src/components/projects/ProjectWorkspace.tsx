@@ -35,9 +35,11 @@ function DocumentSection({
     setThumbnails((current) => ({ ...current, [pageNo]: dataUrl }));
   }, []);
   const headingId = `document-${document.id}`;
-  const size = `${new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(
-    document.sizeBytes / (1024 * 1024),
-  )} MB`;
+  const megabytes = document.sizeBytes / (1024 * 1024);
+  const size =
+    megabytes < 1
+      ? `${Math.max(1, Math.round(document.sizeBytes / 1024))} KB`
+      : `${new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(megabytes)} MB`;
   const pages = document.pageCount ?? document.sheets.length;
 
   return (
