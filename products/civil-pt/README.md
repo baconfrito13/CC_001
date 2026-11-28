@@ -14,8 +14,8 @@
 | 04 | Arquitetura | ✅ | Arquitetura do civil-pt (Rastoplan) escrita e validada com 'factory.py validate civil-pt'. Escolhi a receita 'web-saas', apesar de 'product. |
 | 05 | Construção | 🔄 |  |
 | 06 | Qualidade | ⬜ |  |
-| 07 | Legal | ⬜ |  |
-| 08 | Go-to-market | ⬜ |  |
+| 07 | Legal | ✅ | Fase legal do civil-pt (Rastoplan) repetida como v2: o pacote já existia (escrito antes do código) e foi auditado e reconciliado com o códig |
+| 08 | Go-to-market | ✅ | A fase gtm do Rastoplan (civil-pt) já tinha um plano completo de uma passagem anterior. Revi-o, fechei duas lacunas e deixei-o pronto para a |
 | 09 | Lançamento | ⬜ |  |
 | 10 | Crescimento | ⬜ |  |
 
