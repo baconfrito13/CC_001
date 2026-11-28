@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapGroupRecord, MapNodeRecord, ProjectMap } from "@/lib/data/types";
+import { MAP_UNITS } from "@/lib/data/types";
 import {
   compatibleUnit,
   contributionOf,
@@ -8,6 +9,7 @@ import {
   nextCode,
   summarize,
   toCents,
+  UNIT_ORDER,
 } from "@/lib/map/quantities";
 
 let seq = 0;
@@ -69,6 +71,12 @@ const lineGroup = (lengthM: number, over: Partial<MapGroupRecord> = {}) =>
     lengthM,
     ...over,
   }) as MapGroupRecord;
+
+describe("the units", () => {
+  it("the browser's list of units is the data layer's", () => {
+    expect([...UNIT_ORDER]).toEqual([...MAP_UNITS]);
+  });
+});
 
 describe("US-06: money-free arithmetic in hundredths", () => {
   it("rounds half up on the second decimal and is exact for sums of two-decimal values", () => {

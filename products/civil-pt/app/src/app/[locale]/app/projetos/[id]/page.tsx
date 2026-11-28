@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DeleteProject } from "@/components/projects/DeleteProject";
 import { ProjectWorkspace } from "@/components/projects/ProjectWorkspace";
-import { container } from "@/components/ui";
+import { button, container } from "@/components/ui";
+import { mapCopy } from "@/content/app/map";
 import { projectsCopy } from "@/content/app/projects";
 import { userFromCookies } from "@/lib/auth";
 import { loadProjectView } from "@/lib/documents/server";
@@ -44,12 +45,21 @@ export default async function ProjectPage({ params }: PageProps) {
           <h1 className="min-w-0 break-words font-display text-3xl font-bold tracking-tight">
             {view.project.name}
           </h1>
-          <DeleteProject
-            projectId={view.project.id}
-            projectName={view.project.name}
-            copy={copy.remove}
-            listHref={listHref}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={localizedPath(locale, `/app/mapa/${view.project.id}`)}
+              className={button.primary}
+              data-testid="open-map"
+            >
+              {mapCopy[locale].link}
+            </Link>
+            <DeleteProject
+              projectId={view.project.id}
+              projectName={view.project.name}
+              copy={copy.remove}
+              listHref={listHref}
+            />
+          </div>
         </div>
       </div>
 

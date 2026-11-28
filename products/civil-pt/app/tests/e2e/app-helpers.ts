@@ -365,3 +365,82 @@ export async function markSample(page: Page, projectId: string) {
   const response = await page.request.post("/api/dev/sample", { data: { projectId } });
   expect(response.status()).toBe(200);
 }
+
+// ---- The quantity map (slice S-06) ----------------------------------------------------------
+
+/**
+ * A drawing with exactly the quantities of US-06 criterion 1, at 1:100: a 10 x 10 m square in red
+ * (100.00 m², perimeter 40.00 m), a 10 x 6 m rectangle in green (60.00 m², perimeter 32.00 m) and
+ * a 25 m line in blue. Three pens, three groups.
+ */
+export function mapPlan(): Buffer {
+  const builder = new PdfBuilder();
+  const font = builder.addFont();
+  const metres = (m: number) => ((m * 1000) / 100) * MM;
+  const content = new Content();
+  content.strokeRgb(1, 0, 0).lineWidth(0.35);
+  content.rect(30 * MM, 40 * MM, metres(10), metres(10)).stroke();
+  content.strokeRgb(0, 0.6, 0).lineWidth(0.35);
+  content.rect(200 * MM, 40 * MM, metres(10), metres(6)).stroke();
+  content.strokeRgb(0, 0, 1).lineWidth(0.5);
+  content
+    .polyline([
+      [30 * MM, 200 * MM],
+      [30 * MM + metres(25), 200 * MM],
+    ])
+    .stroke();
+  content.text(30 * MM, 20 * MM, 12, "PLANTA 1   ESC. 1/100");
+  builder.addPage(A3, content, { fonts: { F1: font } });
+  return Buffer.from(builder.build());
+}
+
+/** What the review page of a sheet says about its groups: the id and the quantity of each. */
+export async function groupsOf(page: Page, reviewUrl: string) {
+  await page.goto(reviewUrl);
+  await expect(page.getByTestId("group-row").first()).toBeVisible();
+  return page.getByTestId("group-row").evaluateAll((rows) =>
+    rows.map((row) => ({
+      id: row.getAttribute("data-group-id") ?? "",
+      quantity: row.querySelector("[data-testid=group-quantity]")?.textContent ?? "",
+    })),
+  );
+}
+
+/**
+ * A new account with a processed `mapPlan()` whose three groups are confirmed (through the API
+ * the review page uses: that page has its own tests). Returns where the map is.
+ */
+export async function mappedProject(
+  page: Page,
+  options: {
+    locale?: "pt" | "en";
+    confirm?: boolean;
+    projectName?: string;
+    fileName?: string;
+  } = {},
+) {
+  const locale = options.locale ?? "pt";
+  const made = await processedSheets(page, mapPlan(), {
+    locale,
+    ...(options.projectName ? { projectName: options.projectName } : {}),
+    ...(options.fileName ? { fileName: options.fileName } : {}),
+  });
+  const groups = await groupsOf(page, made.reviewUrl(0));
+  const headers = { "content-type": "application/json", origin: sameOrigin(page) };
+  if (options.confirm ?? true) {
+    for (const group of groups) {
+      const response = await page.request.put(
+        `/api/sheets/${made.sheetId(0)}/groups/${group.id}/review`,
+        { headers, data: { state: "confirmed" } },
+      );
+      expect(response.status()).toBe(200);
+    }
+  }
+  return {
+    ...made,
+    groups,
+    mapUrl: `/${locale}/app/mapa/${made.project.id}`,
+    /** The group whose quantity reads `text` on the review page ("100,00 m²"). */
+    groupWith: (text: string) => groups.find((g) => g.quantity.includes(text)),
+  };
+}

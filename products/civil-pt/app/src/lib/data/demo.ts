@@ -89,6 +89,21 @@ export async function loadDemoData(
       ...(sheet.status === "ready" ? { processedAt: ago(1) } : {}),
     });
   }
+  for (const node of fixtures.mapNodes) {
+    store.workspace.seedMapNode({
+      id: node.id,
+      projectId: node.projectId,
+      userId: node.userId,
+      parentId: node.parentId,
+      kind: node.kind,
+      code: node.code,
+      title: node.title,
+      // The seed.sql of the demo only has the units the map offers (never "un").
+      unit: node.unit === "un" ? null : node.unit,
+      thicknessM: null,
+      sortOrder: node.sortOrder,
+    });
+  }
   for (const sheet of fixtures.sheets) {
     const groups = fixtures.groups.filter((group) => group.sheetId === sheet.id);
     if (groups.length === 0) continue;
@@ -107,6 +122,7 @@ export async function loadDemoData(
         perimeterM: group.perimeterM,
         lengthM: group.lengthM,
         reviewState: group.reviewState,
+        articleId: group.articleId,
       })),
     );
   }

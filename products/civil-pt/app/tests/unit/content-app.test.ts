@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { authCopy } from "@/content/app/auth";
+import { mapCopy } from "@/content/app/map";
 import { projectsCopy } from "@/content/app/projects";
 import { reviewCopy } from "@/content/app/review";
 
@@ -19,6 +20,7 @@ describe.each([
   ["auth", authCopy],
   ["projects", projectsCopy],
   ["review", reviewCopy],
+  ["map", mapCopy],
 ] as const)("%s copy (en and pt)", (_name, copy) => {
   const en = flatten(copy.en);
   const pt = flatten(copy.pt);
@@ -79,5 +81,44 @@ describe("the exact messages of the PRD for the review (pt-PT)", () => {
     expect(reviewCopy.pt.table.states.confirmed.toLowerCase()).toBe("confirmado");
     expect(reviewCopy.pt.undo.button).toBe("Anular");
     expect(reviewCopy.pt.table.accept).toBe("Aceitar");
+  });
+});
+
+describe("the exact messages of the PRD for the quantity map (pt-PT)", () => {
+  it("US-06: the two reasons the export is blocked and the names of the two sheets", () => {
+    expect(mapCopy.pt.export.nothingAssigned).toBe(
+      "Atribua pelo menos uma medição a um artigo.",
+    );
+    expect(mapCopy.pt.export.missingTitles.replace("{n}", "2")).toBe(
+      "Falta a designação em 2 artigos.",
+    );
+    expect(mapCopy.pt.export.missingTitlesOne).toBe("Falta a designação em 1 artigo.");
+    expect(mapCopy.pt.workbook.mapSheet).toBe("Mapa de Quantidades");
+    expect(mapCopy.pt.workbook.traceSheet).toBe("Rasto");
+    expect([
+      mapCopy.pt.workbook.map.article,
+      mapCopy.pt.workbook.map.title,
+      mapCopy.pt.workbook.map.unit,
+      mapCopy.pt.workbook.map.quantity,
+    ]).toEqual(["Artigo", "Designação", "Un.", "Quantidade"]);
+    expect([
+      mapCopy.pt.workbook.trace.article,
+      mapCopy.pt.workbook.trace.sheet,
+      mapCopy.pt.workbook.trace.group,
+      mapCopy.pt.workbook.trace.quantity,
+      mapCopy.pt.workbook.trace.state,
+    ]).toEqual(["Artigo", "Folha", "Grupo", "Quantidade", "Estado"]);
+  });
+
+  it("the Excel names are valid sheet names (at most 31 characters, none of []:*?/\\)", () => {
+    for (const locale of ["en", "pt"] as const) {
+      for (const name of [
+        mapCopy[locale].workbook.mapSheet,
+        mapCopy[locale].workbook.traceSheet,
+      ]) {
+        expect(name.length).toBeLessThanOrEqual(31);
+        expect(name).not.toMatch(/[[\]:*?/\\]/);
+      }
+    }
   });
 });

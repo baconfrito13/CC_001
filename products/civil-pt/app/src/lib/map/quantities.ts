@@ -4,7 +4,6 @@ import type {
   MapUnit,
   ProjectMap,
 } from "@/lib/data/types";
-import { MAP_UNITS } from "@/lib/data/types";
 
 /**
  * The arithmetic of the quantity map (US-06). Pure and free of server code: the page computes
@@ -16,6 +15,13 @@ import { MAP_UNITS } from "@/lib/data/types";
  * of those: every number shown is the exact sum of the numbers shown beneath it, which is what
  * the person who has to justify a quantity to a fiscal needs. Money is not involved.
  */
+
+/**
+ * The units in the order totals and selects list them. The same list as `MAP_UNITS` of the data
+ * layer (a test keeps them equal): this module runs in the browser, which must not load the
+ * validation library the data layer's value exports pull in.
+ */
+export const UNIT_ORDER: readonly MapUnit[] = ["m2", "m", "m3"];
 
 /** Round half up on the second decimal (the `EPSILON` keeps 1.005 from landing on 1.00). */
 export const toCents = (value: number): number =>
@@ -147,7 +153,7 @@ export function summarize(map: ProjectMap): MapSummary {
         .filter((child) => child.kind === "article" && child.parentId === node.id)
         .sort(bySortOrder)
         .map(summarizeArticle);
-      const totals = MAP_UNITS.flatMap((unit) => {
+      const totals = UNIT_ORDER.flatMap((unit) => {
         const mine = articles.filter((article) => (article.node.unit ?? "m2") === unit);
         return mine.length === 0
           ? []

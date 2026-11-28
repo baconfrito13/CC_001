@@ -91,6 +91,8 @@ export interface MapCopy {
     };
     heading: string;
     articleHeading: string;
+    fields: { code: string; title: string; unit: string; thickness: string };
+    actions: { save: string; remove: string; addArticle: string };
     saved: string;
     created: string;
     removed: string;
@@ -166,7 +168,7 @@ const pt: MapCopy = {
       "{n} folhas com medições no mapa mudaram de escala depois de medidas. Processe-as de novo para recalcular.",
     staleSheetsOne:
       "1 folha com medições no mapa mudou de escala depois de medida. Processe-a de novo para recalcular.",
-    ready: "Pronto a exportar: {articles} artigos em {chapters} capítulos.",
+    ready: "Pronto a exportar. Artigos: {articles} · Capítulos: {chapters}.",
     errors: {
       rateLimited: "Exportou demasiadas vezes. Tente de novo dentro de alguns minutos.",
       blocked: "O mapa mudou entretanto. Reveja as indicações acima e tente de novo.",
@@ -210,6 +212,13 @@ const pt: MapCopy = {
     },
     heading: "Capítulo",
     articleHeading: "Artigos",
+    fields: {
+      code: "Código",
+      title: "Designação",
+      unit: "Unidade",
+      thickness: "Espessura (m)",
+    },
+    actions: { save: "Guardar", remove: "Apagar", addArticle: "Novo artigo" },
     saved: "Guardado.",
     created: "Criado.",
     removed: "Apagado.",
@@ -333,7 +342,7 @@ const en: MapCopy = {
       "{n} sheets with measurements in the map changed scale after they were measured. Process them again to recalculate.",
     staleSheetsOne:
       "1 sheet with measurements in the map changed scale after it was measured. Process it again to recalculate.",
-    ready: "Ready to export: {articles} items in {chapters} chapters.",
+    ready: "Ready to export. Items: {articles} · Chapters: {chapters}.",
     errors: {
       rateLimited: "You exported too many times. Try again in a few minutes.",
       blocked: "The map changed in the meantime. Check the notes above and try again.",
@@ -377,6 +386,13 @@ const en: MapCopy = {
     },
     heading: "Chapter",
     articleHeading: "Items",
+    fields: {
+      code: "Code",
+      title: "Description",
+      unit: "Unit",
+      thickness: "Thickness (m)",
+    },
+    actions: { save: "Save", remove: "Delete", addArticle: "New item" },
     saved: "Saved.",
     created: "Created.",
     removed: "Deleted.",
@@ -477,3 +493,10 @@ const en: MapCopy = {
 };
 
 export const mapCopy: Record<Locale, MapCopy> = { pt, en };
+
+/** The copy a page needs: the words of the Excel file stay on the server. */
+export function mapPageCopy(locale: Locale): Omit<MapCopy, "workbook"> {
+  const { workbook, ...page } = mapCopy[locale];
+  void workbook;
+  return page;
+}

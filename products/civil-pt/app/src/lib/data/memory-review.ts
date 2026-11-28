@@ -1,5 +1,5 @@
 import type { MemoryLedger } from "./memory";
-import type { MemoryWorkspace } from "./memory-workspace";
+import { type MemoryWorkspace, toGroupRecord } from "./memory-workspace";
 import {
   ACTIVATION_GROUPS,
   type AnswerTrustResult,
@@ -58,7 +58,7 @@ export class MemoryReview implements Review {
       ok: true,
       changed: previous !== input.state,
       previous,
-      group: { ...group },
+      group: toGroupRecord(group),
       confirmed: groups.filter((candidate) => candidate.reviewState === "confirmed")
         .length,
       total: groups.length,

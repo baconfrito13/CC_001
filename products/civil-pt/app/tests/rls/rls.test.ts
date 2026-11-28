@@ -157,6 +157,13 @@ const SERVICE_FUNCTIONS = [
   "answer_trust",
   "get_trust_answer",
   "return_sheet",
+  // slice S-06: the quantity map
+  "get_project_map",
+  "create_map_node",
+  "update_map_node",
+  "delete_map_node",
+  "assign_group",
+  "record_map_export",
 ];
 
 let db: PGlite;

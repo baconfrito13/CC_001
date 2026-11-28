@@ -1,5 +1,6 @@
 import { createMemoryHarness } from "./harness";
 import { defineStoreContract } from "./ledger.contract";
+import { defineMapContract } from "./map.contract";
 import { defineProcessingContract } from "./processing.contract";
 import { defineReviewContract } from "./review.contract";
 import { defineWorkspaceContract } from "./workspace.contract";
@@ -8,3 +9,4 @@ defineStoreContract("memory", async () => createMemoryHarness());
 defineWorkspaceContract("memory", async () => createMemoryHarness());
 defineProcessingContract("memory", async () => createMemoryHarness());
 defineReviewContract("memory", async () => createMemoryHarness());
+defineMapContract("memory", async () => createMemoryHarness());

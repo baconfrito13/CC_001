@@ -99,6 +99,17 @@ export const EVENT_DICTIONARY = {
     sample: z.literal(false),
   }),
   sheet_credit_returned: z.strictObject({ reason: z.enum(["not_working"]) }),
+  // Quantity map (slice S-06, PRD section 9). Never a name: not the article's, the chapter's,
+  // the project's nor the file's. `has_thickness` is true for a volume article.
+  measurement_assigned: z.strictObject({
+    unit: z.enum(["m", "m2", "m3"]),
+    has_thickness: z.boolean(),
+  }),
+  map_exported: z.strictObject({
+    format: z.literal("xlsx"),
+    articles: z.number().int().nonnegative(),
+    chapters: z.number().int().nonnegative(),
+  }),
 } as const;
 
 export type EventName = keyof typeof EVENT_DICTIONARY;

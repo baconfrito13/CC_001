@@ -152,6 +152,32 @@ answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they ne
   `return_sheet`, `sheets.credit_returned_at`, `projects.is_sample`, unique `trust_checks(sheet_id)`); the same scenarios
   run on the memory store, PGlite and a real Postgres (`tests/contract/review.contract.ts`).
 
+## Quantity map and the Excel export (slice S-06)
+
+`/{pt,en}/app/mapa/<project id>` (`src/app/[locale]/app/mapa`, `src/components/map`, `src/lib/map`), linked from the
+project page and from the review page:
+
+- **The map** is two levels, chapter then article (`map_nodes`). An article has a code (numbered for you, editable text),
+  a designation (it may stay empty until the export), a unit (m², m, m³) and, for m³ only, a thickness (0.001 to 100 m).
+  The table "Medições" lists the groups of every processed sheet of the project; a **confirmed** group goes into one
+  article at a time (choosing another moves it; `PUT /api/sheets/:id/groups/:groupId/article`). Nothing is stored about
+  quantities: `src/lib/map/quantities.ts` (pure, also used in the browser) sums the confirmed groups of each article,
+  in hundredths, each group rounded to two decimals first, so every number shown is the exact sum of the numbers under
+  it. An area counts as m² (its area), m (its perimeter) or m³ (area x thickness); a line counts in m only. Chapter
+  totals are one per unit. A rejected group stays assigned but counts for nothing; processing a sheet again replaces its
+  groups and with them their place in the map.
+- **The export** (`POST /api/projects/:id/export {locale?}`) answers an `.xlsx` (`src/lib/map/workbook.ts`, `write-excel-file`):
+  "Mapa de Quantidades" (Artigo, Designação, Un., Quantidade, a total per chapter and unit) and "Rasto" (Artigo, Folha,
+  Grupo, Quantidade, Estado: one row per assigned group, with the ones that do not count and why). Numbers are numbers
+  (the unit is in the number format); every text is a string cell and one that starts with `= + - @`, a tab or a return
+  gets a quote in front (T-11). The button is `aria-disabled` while there is nothing assigned, an article has no
+  designation, or a counted group's sheet changed scale after it was measured; the server refuses for the same reasons (409).
+- SQL: `supabase/migrations/20261202100000_quantity_map.sql` (`get_project_map`, `create_map_node`, `update_map_node`,
+  `delete_map_node`, `assign_group`, `record_map_export`, service role only); the same scenarios run on the memory store,
+  PGlite and a real Postgres (`tests/contract/map.contract.ts`). Events `measurement_assigned` and `map_exported` carry
+  units and counts, never a name.
+- `tests/support/xlsx.ts` reads the files back (zip + XML) so the tests check the cells a spreadsheet would show.
+
 ## Database (`supabase/`)
 
 `migrations/` holds the schema: 20 tables, RLS on every one, column-level grants, the sheet
@@ -171,8 +197,9 @@ Apply with `supabase db push --linked` (migrations first, then the app).
 | `src/lib/{core,data,db,storage,email,supabase}` | Foundation: problem+json, structured logger, the data contract (memory and SQL), storage and email adapters |
 | `src/lib/{viewer,review}`, `src/lib/pdf-client` | The review of a sheet: pure viewer maths (transform, zoom, groups, paths, totals, undo, keys) and its browser controller, the review service/handlers, pdf.js in the browser |
 | `src/lib/{auth,documents,scale,processing,events.ts}`, `src/emails` | Sign-in, projects/uploads/sheets, scale detection, the processing queue and executor, the server event dictionary, the sign-in email |
-| `src/content/app/{auth,projects,review}.ts` | Copy of the signed-in area (typed `Record<Locale, …>`; a test compares the keys) |
-| `src/components/{app-shell,auth,projects,review}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale), the review page (sheet, table, trust question) |
+| `src/lib/map` | The quantity map: the arithmetic (`quantities.ts`, browser and server), the `.xlsx` (`workbook.ts`), the service, handlers and routes |
+| `src/content/app/{auth,projects,review,map}.ts` | Copy of the signed-in area and of the Excel file (typed `Record<Locale, …>`; a test compares the keys) |
+| `src/components/{app-shell,auth,projects,review,map}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale), the review page (sheet, table, trust question), the map page (chapters, articles, measurements, export) |
 | `src/lib/env.ts`, `src/instrumentation.ts` | Every variable validated with zod; production boot guard |
 | `supabase/` | Migrations, seed, SQL test shim |
 | `tests/{unit,contract,rls,pg,e2e}` | Vitest (unit, memory-vs-SQL contract, RLS), real-Postgres suite, Playwright (one e2e file per story from the first product slice on) |

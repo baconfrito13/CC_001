@@ -3,6 +3,7 @@ import type {
   AbandonDocumentResult,
   DocumentRecord,
   FinalizeDocumentResult,
+  MapNodeRecord,
   NewSheet,
   NewSheetGroup,
   ProjectRecord,
@@ -104,6 +105,49 @@ export function newSheetRow(seed: SheetSeed): SheetRow {
   };
 }
 
+/**
+ * A group as the memory store keeps it: what `SheetGroupRecord` shows plus the article it was
+ * assigned to (US-06). `sheet_groups.article_id` in SQL: a re-run of the sheet replaces the rows,
+ * and with them the assignment.
+ */
+export type GroupRow = SheetGroupRecord & { articleId: string | null };
+
+/** What every caller outside the memory store sees of a group: no article. */
+export function toGroupRecord(row: SheetGroupRecord): SheetGroupRecord {
+  return {
+    id: row.id,
+    styleKey: row.styleKey,
+    kind: row.kind,
+    stroke: row.stroke,
+    fill: row.fill,
+    lineWidthPt: row.lineWidthPt,
+    dash: row.dash,
+    elementCount: row.elementCount,
+    areaM2: row.areaM2,
+    perimeterM: row.perimeterM,
+    lengthM: row.lengthM,
+    reviewState: row.reviewState,
+  };
+}
+
+/** The order of `list_sheet_groups`: areas first, bigger groups first, then by style key. */
+export function sortGroups<T extends SheetGroupRecord>(groups: readonly T[]): T[] {
+  return [...groups].sort(
+    (a, b) =>
+      a.kind.localeCompare(b.kind) ||
+      b.elementCount - a.elementCount ||
+      (a.styleKey < b.styleKey ? -1 : a.styleKey > b.styleKey ? 1 : 0),
+  );
+}
+
+/** A chapter or article of a project's quantity map (`map_nodes`). */
+export interface MapNodeRow extends MapNodeRecord {
+  projectId: string;
+  userId: string;
+  /** Creation order: the tie-break of `sort_order`, like `created_at` in SQL. */
+  seq: number;
+}
+
 /** Accounts of the mock sign-in (and the owners of the demo data). */
 export interface MemoryUser {
   id: string;
@@ -138,7 +182,9 @@ export class MemoryWorkspace implements Workspace {
   private readonly projects = new Map<string, ProjectRow>();
   private readonly documents = new Map<string, DocumentRow>();
   private readonly sheets = new Map<string, SheetRow>();
-  private readonly groups = new Map<string, SheetGroupRecord[]>();
+  private readonly groups = new Map<string, GroupRow[]>();
+  private readonly mapNodes = new Map<string, MapNodeRow>();
+  private nodeSeq = 0;
 
   constructor(private readonly directory: MemoryUserDirectory) {}
 
@@ -254,6 +300,9 @@ export class MemoryWorkspace implements Workspace {
         this.sheets.delete(sheet.id);
         this.groups.delete(sheet.id);
       }
+    }
+    for (const node of [...this.mapNodes.values()]) {
+      if (node.projectId === input.projectId) this.mapNodes.delete(node.id);
     }
     return true;
   }
@@ -425,14 +474,7 @@ export class MemoryWorkspace implements Workspace {
     const row = this.sheets.get(input.sheetId);
     if (row?.userId !== input.userId) return [];
     // Same order as the SQL function: areas first, bigger groups first, then by style key.
-    return (this.groups.get(row.id) ?? [])
-      .map((group) => ({ ...group }))
-      .sort(
-        (a, b) =>
-          a.kind.localeCompare(b.kind) ||
-          b.elementCount - a.elementCount ||
-          (a.styleKey < b.styleKey ? -1 : a.styleKey > b.styleKey ? 1 : 0),
-      );
+    return sortGroups(this.groups.get(row.id) ?? []).map(toGroupRecord);
   }
 
   async userExists(email: string): Promise<boolean> {
@@ -462,13 +504,49 @@ export class MemoryWorkspace implements Workspace {
         ...group,
         id: randomUUID(),
         reviewState: "pending" as const,
+        articleId: null,
       })),
     );
   }
 
-  /** The live group rows of a sheet: the review (memory-review.ts) changes their state in place. */
-  groupRows(sheetId: string): SheetGroupRecord[] {
+  /**
+   * The live group rows of a sheet: the review (memory-review.ts) changes their state in place and
+   * the map (memory-map.ts) their article. Copy them with `toGroupRecord` before handing one out.
+   */
+  groupRows(sheetId: string): GroupRow[] {
     return this.groups.get(sheetId) ?? [];
+  }
+
+  // The quantity map (memory-map.ts) works on these rows, like the review does on the groups.
+
+  documentRow(documentId: string): DocumentRow | undefined {
+    return this.documents.get(documentId);
+  }
+
+  /** The sheets of a project (ready or not), in no particular order. */
+  projectSheetRows(projectId: string): SheetRow[] {
+    return [...this.sheets.values()].filter((sheet) => sheet.projectId === projectId);
+  }
+
+  nodeRows(projectId: string): MapNodeRow[] {
+    return [...this.mapNodes.values()]
+      .filter((node) => node.projectId === projectId)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.seq - b.seq);
+  }
+
+  nodeRow(nodeId: string): MapNodeRow | undefined {
+    return this.mapNodes.get(nodeId);
+  }
+
+  addNodeRow(row: Omit<MapNodeRow, "seq">): MapNodeRow {
+    const stored: MapNodeRow = { ...row, seq: ++this.nodeSeq };
+    this.mapNodes.set(stored.id, stored);
+    return stored;
+  }
+
+  /** Removes one node row (the caller removes its children and frees its groups). */
+  removeNodeRow(nodeId: string): void {
+    this.mapNodes.delete(nodeId);
   }
 
   projectRow(projectId: string): ProjectRow | undefined {
@@ -523,11 +601,19 @@ export class MemoryWorkspace implements Workspace {
     this.sheets.set(seed.id, newSheetRow(seed));
   }
 
-  seedGroups(sheetId: string, groups: readonly SheetGroupRecord[]): void {
+  seedGroups(
+    sheetId: string,
+    groups: readonly (SheetGroupRecord & { articleId?: string | null })[],
+  ): void {
     this.groups.set(
       sheetId,
-      groups.map((group) => ({ ...group })),
+      groups.map((group) => ({ ...group, articleId: group.articleId ?? null })),
     );
+  }
+
+  /** Load a chapter or article that already exists (demo data); the project must exist. */
+  seedMapNode(node: Omit<MapNodeRow, "seq">): void {
+    this.addNodeRow(node);
   }
 }
 

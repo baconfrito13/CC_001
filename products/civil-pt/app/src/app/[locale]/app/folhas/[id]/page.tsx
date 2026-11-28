@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ReviewWorkspace } from "@/components/review/ReviewWorkspace";
 import { container } from "@/components/ui";
+import { mapCopy } from "@/content/app/map";
 import { reviewCopy } from "@/content/app/review";
 import { userFromCookies } from "@/lib/auth";
 import { fill } from "@/lib/format";
@@ -39,12 +40,21 @@ export default async function ReviewPage({ params }: PageProps) {
   return (
     <div className={`${container} space-y-6 py-8`}>
       <div className="space-y-3">
-        <Link
-          href={backHref}
-          className="inline-flex min-h-9 items-center text-sm underline underline-offset-4"
-        >
-          ← {copy.back}
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href={backHref}
+            className="inline-flex min-h-9 items-center text-sm underline underline-offset-4"
+          >
+            ← {copy.back}
+          </Link>
+          <Link
+            href={localizedPath(locale, `/app/mapa/${view.projectId}`)}
+            className="inline-flex min-h-9 items-center text-sm font-semibold underline underline-offset-4"
+            data-testid="open-map"
+          >
+            {mapCopy[locale].link}
+          </Link>
+        </div>
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight">
             {fill(copy.title, { n: view.sheet.pageNo })}

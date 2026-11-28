@@ -129,6 +129,12 @@ test.describe("US-02: projects and direct upload", () => {
     test.setTimeout(120_000);
     await signedInProject(page);
     const requests = recordRequests(page);
+    // The status of every answer of the app: a 413 is what the test is about. (It used to look for
+    // "413" in the URLs, which carry random ids: about one run in thirty a uuid contained it.)
+    const statuses: number[] = [];
+    page.on("response", (response) => {
+      if (response.url().includes("/api/")) statuses.push(response.status());
+    });
     const file = testInfo.outputPath("projeto-38-folhas.pdf");
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, pdf(Array(38).fill("ESC. 1/200"), 48 * MB));
@@ -138,9 +144,8 @@ test.describe("US-02: projects and direct upload", () => {
     await expect(page.getByTestId("sheet-card")).toHaveCount(38, { timeout: 90_000 });
     await expect(page.getByTestId("upload-notice")).toHaveCount(0);
     const sent = await requests.all();
-    expect(
-      sent.filter((r) => r.url.includes("/api/")).every((r) => !r.url.includes("413")),
-    ).toBe(true);
+    expect(statuses.length).toBeGreaterThan(0);
+    expect(statuses).not.toContain(413);
     const put = sent.find(
       (r) => r.method === "PUT" && r.url.includes("/api/dev/storage/"),
     );

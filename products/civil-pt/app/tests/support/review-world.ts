@@ -79,7 +79,18 @@ export function reviewWorld(
   const eventsNamed = (name: string) =>
     w.events.events.filter((event) => event.name === name);
 
-  return { ...w, review, processed, confirm, eventsNamed, reviewLog: logged };
+  return {
+    ...w,
+    // A spread would freeze the clock at its first value: keep it a live getter.
+    get now() {
+      return w.now;
+    },
+    review,
+    processed,
+    confirm,
+    eventsNamed,
+    reviewLog: logged,
+  };
 }
 
 export type ReviewWorld = ReturnType<typeof reviewWorld>;

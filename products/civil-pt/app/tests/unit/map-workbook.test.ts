@@ -336,3 +336,47 @@ describe("the workbook is a valid package", () => {
     expect(sheets.map((s) => s.rows.length)).toEqual([1, 1]);
   });
 });
+
+describe("US-06.2: the export is quick", () => {
+  it("US-06.2: a map of 500 nodes and 2 000 groups is summed and written in well under 10 s", async () => {
+    const chapters = Array.from({ length: 10 }, (_, i) =>
+      chapter(String(i + 1), `Capítulo ${i + 1}`, i + 1),
+    );
+    const nodes: MapNodeRecord[] = [...chapters];
+    const groups: MapGroupRecord[] = [];
+    let n = 0;
+    for (const c of chapters) {
+      for (let j = 1; j <= 49; j += 1) {
+        const a = article(
+          c,
+          {
+            code: `${c.code}.${j}`,
+            title: `Artigo ${c.code}.${j}`,
+            unit: "m3",
+            thicknessM: 0.1,
+          },
+          j,
+        );
+        nodes.push(a);
+        for (let k = 0; k < 4; k += 1) {
+          n += 1;
+          groups.push(
+            group({
+              articleId: a.id,
+              areaM2: 10 + (n % 90),
+              groupNo: k + 1,
+              pageNo: (n % 40) + 1,
+            }),
+          );
+        }
+      }
+    }
+    expect(nodes).toHaveLength(500);
+    expect(groups.length).toBeGreaterThanOrEqual(1_960);
+    const started = performance.now();
+    const bytes = await buildWorkbook(summarize({ nodes, groups }), pt);
+    const took = performance.now() - started;
+    expect(took).toBeLessThan(10_000);
+    expect(readXlsx(bytes).sheets[1]?.rows.length).toBe(groups.length + 1);
+  });
+});

@@ -230,3 +230,47 @@ describe("the review events (slice S-05, PRD section 9)", () => {
     expect(invalid).toHaveLength(9);
   });
 });
+
+describe("the map events (slice S-06, PRD section 9)", () => {
+  const record = () => {
+    const memory = new MemoryEventSink();
+    const invalid: string[] = [];
+    const tracker = createTracker([memory], { onInvalid: (name) => invalid.push(name) });
+    return { memory, invalid, tracker };
+  };
+
+  it("US-06: accepts the two map events with the properties of the dictionary", () => {
+    const { memory, invalid, tracker } = record();
+    tracker.track("measurement_assigned", { unit: "m3", has_thickness: true });
+    tracker.track("map_exported", { format: "xlsx", articles: 5, chapters: 2 });
+    expect(invalid).toEqual([]);
+    expect(memory.events.map((event) => event.props)).toEqual([
+      { unit: "m3", has_thickness: true },
+      { format: "xlsx", articles: 5, chapters: 2 },
+    ]);
+  });
+
+  it("SR-09: no project, file, article or chapter name can ride along, and the values have a shape", () => {
+    const { memory, invalid, tracker } = record();
+    // reason: the point of the test is to pass values the types forbid
+    const loose = tracker.track as (name: string, props: unknown) => void;
+    loose("measurement_assigned", {
+      unit: "m2",
+      has_thickness: false,
+      article: "Pavimento",
+    });
+    loose("measurement_assigned", { unit: "km", has_thickness: false });
+    loose("measurement_assigned", { unit: "m2" });
+    loose("map_exported", { format: "csv", articles: 1, chapters: 1 });
+    loose("map_exported", { format: "xlsx", articles: -1, chapters: 1 });
+    loose("map_exported", { format: "xlsx", articles: 1.5, chapters: 1 });
+    loose("map_exported", {
+      format: "xlsx",
+      articles: 1,
+      chapters: 1,
+      project: "Moradia",
+    });
+    expect(memory.events).toEqual([]);
+    expect(invalid).toHaveLength(7);
+  });
+});

@@ -26,6 +26,8 @@ export interface Harness {
   /** When the account was activated (`profiles.activated_at`), or null. */
   activatedAt(userId: string): Promise<Date | null>;
   deleteSheet(sheetId: string): Promise<void>;
+  /** How many Excel exports of this project were recorded (`map_exports`). */
+  exportCount(projectId: string): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -61,6 +63,9 @@ export function createMemoryHarness(): Harness {
     },
     async deleteSheet(sheetId) {
       store.removeSheet(sheetId);
+    },
+    async exportCount(projectId) {
+      return store.map.exportCount(projectId);
     },
     async close() {},
   };
@@ -142,6 +147,13 @@ export async function createSqlHarness(
     },
     async deleteSheet(sheetId) {
       await db.query("delete from public.sheets where id = $1", [sheetId]);
+    },
+    async exportCount(projectId) {
+      const result = await db.query<{ n: string }>(
+        "select count(*) as n from public.map_exports where project_id = $1",
+        [projectId],
+      );
+      return Number(result.rows[0]?.n ?? 0);
     },
     async close() {
       // A runner handed in by the caller is closed by the caller.

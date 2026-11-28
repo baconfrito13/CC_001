@@ -2,12 +2,15 @@ import { z } from "zod";
 import {
   abandonDocumentSchema,
   answerTrustSchema,
+  assignGroupSchema,
   attemptFailureSchema,
   attemptStatusSchema,
   balanceSchema,
   claimedSheetSchema,
   commitResultSchema,
+  createMapNodeSchema,
   type DataStore,
+  deleteMapNodeSchema,
   documentSchema,
   documentsSchema,
   finalizeDocumentSchema,
@@ -15,10 +18,12 @@ import {
   founderResultSchema,
   grantLotResultSchema,
   projectListSchema,
+  projectMapSchema,
   projectSchema,
   queueDepthSchema,
   quotaStateSchema,
   rateLimitSchema,
+  recordExportSchema,
   registerDocumentSchema,
   releaseResultSchema,
   reserveResultSchema,
@@ -33,6 +38,7 @@ import {
   sweptSchema,
   trialResultSchema,
   trustAnswerSchema,
+  updateMapNodeSchema,
 } from "./types";
 
 /**
@@ -312,6 +318,73 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           "return_sheet",
           { p_user: i.userId, p_sheet: i.sheetId, p_now: iso(i.now) },
           returnSheetSchema,
+        ),
+    },
+    map: {
+      getMap: (i) =>
+        run(
+          "get_project_map",
+          { p_user: i.userId, p_project: i.projectId },
+          projectMapSchema,
+        ),
+      createNode: (i) =>
+        run(
+          "create_map_node",
+          {
+            p_user: i.userId,
+            p_project: i.projectId,
+            p_kind: i.kind,
+            p_parent: i.parentId,
+            p_code: i.code,
+            p_title: i.title,
+            p_unit: i.unit,
+            p_thickness: i.thicknessM,
+            p_now: iso(i.now),
+          },
+          createMapNodeSchema,
+        ),
+      updateNode: (i) =>
+        run(
+          "update_map_node",
+          {
+            p_user: i.userId,
+            p_project: i.projectId,
+            p_node: i.nodeId,
+            p_code: i.code,
+            p_title: i.title,
+            p_unit: i.unit,
+            p_thickness: i.thicknessM,
+          },
+          updateMapNodeSchema,
+        ),
+      deleteNode: (i) =>
+        run(
+          "delete_map_node",
+          { p_user: i.userId, p_project: i.projectId, p_node: i.nodeId },
+          deleteMapNodeSchema,
+        ),
+      assignGroup: (i) =>
+        run(
+          "assign_group",
+          {
+            p_user: i.userId,
+            p_sheet: i.sheetId,
+            p_group: i.groupId,
+            p_article: i.articleId,
+          },
+          assignGroupSchema,
+        ),
+      recordExport: (i) =>
+        run(
+          "record_map_export",
+          {
+            p_user: i.userId,
+            p_project: i.projectId,
+            p_articles: i.articles,
+            p_chapters: i.chapters,
+            p_now: iso(i.now),
+          },
+          recordExportSchema,
         ),
     },
     security: {
