@@ -103,6 +103,13 @@ const SPECS: Spec[] = [
   },
   // Internal tables: no policy, no grant: the service role only.
   { table: "stripe_events", owner: "id", read: false, ...server, probe: "type" },
+  {
+    table: "deleted_customers",
+    owner: "stripe_customer_id",
+    read: false,
+    ...server,
+    probe: "deleted_at",
+  },
   { table: "rate_limits", owner: "key", read: false, ...server, probe: "count" },
   {
     table: "auth_attempts",

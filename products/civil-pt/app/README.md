@@ -208,6 +208,28 @@ functions callable by the service role only, and the storage policies. `tests/sh
 the migrations assume (roles, `auth`, `storage`); it is test-only. `seed.sql` is generated.
 Apply with `supabase db push --linked` (migrations first, then the app).
 
+## The account's own data, operations (slice S-08)
+
+- **Sample project (US-11):** `POST /api/account/sample` makes (or returns) the account's sample project: a
+  synthetic street plan, already measured, with 8 groups. It costs no sheet and calls nothing: the sheet's result
+  is stored with the app in `src/lib/sample/sample-data.generated.ts`, produced by `npm run sample` from
+  `fixtures/sample-project.ts` through the real engine (a test regenerates it and compares; `npm run sample --
+  --check` does the same from the command line). Delete it like any project and open it again for a fresh copy.
+- **Export and erase (US-15):** `POST /api/account/export` downloads everything the account owns as JSON (a
+  10-minute download link for each PDF); `POST /api/account/delete` erases the account when the request carries the
+  account's email: the subscription is cancelled first, then the files, then the rows, then a confirmation email.
+  Purchases stay without their owner (fiscal retention).
+- **Errors (`src/lib/ops`):** `SENTRY_DSN` turns on error reports (no-op without it); the scrub that runs on every
+  report is `scrub.ts`. `src/instrumentation.ts` installs it and exports `onRequestError`.
+- **Alerts:** the minute cron (`/api/cron/maintenance`) emails the support address when more than 3 % of the sheets
+  of the last 24 h failed, sheets were stuck, or the queue stalled (`alerts.ts`); once per problem per six hours.
+- **Scripts:** `npm run erase-user -- --user <id> --email <address> [--ensaio]` and
+  `npm run reconcile-stripe -- [--dias 7] [--aplicar]`; both need the production environment loaded and refuse to run
+  against the test adapters. They run with `--experimental-transform-types` because the app's sources use TypeScript
+  parameter properties.
+- **Runbooks:** `../docs/runbooks/` (deploy and rollback, secret rotation, database restore, Stripe reconciliation,
+  stuck queue, erasing an account, payment disputes, incident template).
+
 ## Where things live
 
 | Path | What |
@@ -222,6 +244,7 @@ Apply with `supabase db push --linked` (migrations first, then the app).
 | `src/lib/map` | The quantity map: the arithmetic (`quantities.ts`, browser and server), the `.xlsx` (`workbook.ts`), the service, handlers and routes |
 | `src/content/app/{auth,projects,review,map}.ts` | Copy of the signed-in area and of the Excel file (typed `Record<Locale, …>`; a test compares the keys) |
 | `src/components/{app-shell,auth,projects,review,map}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale), the review page (sheet, table, trust question), the map page (chapters, articles, measurements, export) |
+| `src/lib/{account,ops,sample}` | The sample project, the data export and the erasure; error reports, alerts, the operator scripts' logic; the stored sample sheet |
 | `src/lib/env.ts`, `src/instrumentation.ts` | Every variable validated with zod; production boot guard |
 | `supabase/` | Migrations, seed, SQL test shim |
 | `tests/{unit,contract,rls,pg,e2e}` | Vitest (unit, memory-vs-SQL contract, RLS), real-Postgres suite, Playwright (one e2e file per story from the first product slice on) |
