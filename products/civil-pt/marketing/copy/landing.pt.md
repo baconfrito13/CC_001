@@ -182,6 +182,13 @@ successBody: Obrigado. Respondemos por e-mail para combinar a demonstração.
 - Preço de lançamento (opcional, só enquanto `FOUNDER_PRICE_SLOTS` > 0): mostrar no plano «Empresa» a linha «Preço de lançamento: 79 € por mês para as primeiras 10 empresas, mantido enquanto a subscrição estiver ativa». Sem preço riscado e sem contagem decrescente; o preço de 99 € nunca foi cobrado.
 - Evento `demo_requested` no envio do formulário (já previsto no PRD §9).
 
+## alternativas de título (hero.title, versão normal e «live»)
+# Não fazem parte do dicionário: servem para rodar o título à mão (uma variante de cada vez, 2 semanas cada, medida em visitas → `demo_requested`). Sem ferramenta de testes A/B: `docs/07-compliance.md` §9 n.º 8 proíbe-os com identificadores. Com ≈ 300 visitas em 30 dias não há significância estatística: serve de leitura qualitativa, cruzada com as respostas do contacto direto. Nenhuma alegação nova.
+hero.title.A (base): Cada quantidade, com rasto até à folha
+hero.title.B (resultado): O mapa de quantidades que se defende, número a número
+hero.title.C (mecanismo): Do PDF vetorial a quantidades confirmadas sobre o desenho
+hero.title.D (problema): De onde vem este número? A folha «Rasto» responde
+
 ## variante live (usar na fase 09, quando os planos tiverem `stripePriceId`/`checkoutUrl` e a avaliação estiver aberta)
 hero.primaryCta: Começar com 5 folhas grátis
 hero.secondaryCta: Pedir demonstração

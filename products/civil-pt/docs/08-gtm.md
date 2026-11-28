@@ -185,7 +185,7 @@ Prazos de espera: DNS e e-mail do domínio 1–2 dias; ficha de diretórios: rev
 
 ## 13. Tarefas do fundador (em lote, ≤ 5 min cada)
 
-Espelham o que o *checkpoint* deve acrescentar a `HUMAN_TASKS.md` (esta fase **não edita** esse ficheiro, que está a ser alterado pela fase `legal`; os IDs `GTM-xx` passam a `HT-xx`). 🟡 antes do lançamento · 🟢 depois. **20 tarefas, ≈ 100 min no total, tempo de demonstrações à parte** (≈ 15 min cada, ≤ 10 em 30 dias).
+Espelham o que o *checkpoint* deve acrescentar a `HUMAN_TASKS.md` (esta fase **não edita** esse ficheiro). Os IDs `GTM-xx` passam a `HT-xx` por ordem: **GTM-01 a GTM-20 → HT-10 a HT-29** (HT-01 a HT-09 já existem, abertas pelas fases anteriores). 🟡 antes do lançamento · 🟢 depois. **20 tarefas, ≈ 100 min no total, tempo de demonstrações à parte** (≈ 15 min cada, ≤ 10 em 30 dias).
 
 - GTM-01 🟡 · Aprovar a lista dos 50 primeiros contactos e as mensagens M1–M4 (depois da confirmação do `legal-counsel`) · ⏱ 5 min · 12 jan
 - GTM-02 🟡 · Ajustar perfil pessoal e página da empresa no LinkedIn (texto de 30 palavras) · ⏱ 5 min · 15 jan
@@ -203,7 +203,7 @@ Tarefas **de outras fases** de que este plano depende (já abertas ou a abrir pe
 
 ## 14. Ativos produzidos
 
-- [x] `marketing/copy/landing.pt.md` e `landing.en.md` (limites verificados por script; auditoria pt-PT limpa) · `messaging.md`
+- [x] `marketing/copy/landing.pt.md` e `landing.en.md` (limites de carateres e de palavras verificados por script a 2026-11-28; auditoria pt-PT limpa; 4 alternativas de título para rodar à mão, sem ferramenta A/B) · `messaging.md`
 - [x] `marketing/seo/` (`keywords.csv` com 37 linhas, `clusters.md`, `programmatic.md`, 10 briefs)
 - [x] `marketing/social/` (`calendar.md`, `posts.pt.md` com 20 publicações, `image-briefs.md`; **sem imagens produzidas**)
 - [x] `marketing/email/` (`welcome`, `onboarding`, `conversion`, `winback`, em pt-PT)
@@ -214,7 +214,7 @@ Tarefas **de outras fases** de que este plano depende (já abertas ou a abrir pe
 ### Pedidos às outras fases
 
 - **Integração / construção:** copiar `landing.<idioma>.md` para `src/content/{pt,en}.ts` e `site.ts` (chaves da starter; corre o lint e a auditoria pt-PT do playbook); evento `demo_requested`; rota `/ph` (opcional); **rota de guias `/{locale}/guias/[slug]`** e entradas no sitemap; imagem OG com o logótipo; linha opcional de preço de fundador (`FOUNDER_PRICE_SLOTS`); modelo Excel descarregável (artigo 04); **candidato a funcionalidade futura:** verificador de PDF vetorial no navegador.
-- **`legal-counsel`:** confirmar o contacto direto (RoPA-10 e a linha de informação do art. 14.º), a exclusão de empresários em nome individual do e-mail frio, a página de comparação com o civils.ai (artigo 02), os e-mails de onboarding e conversão, e a retenção citada em `winback`. Decisão do `gtm` para `legal/subprocessors.md`: **registo de contactos em ficheiro privado, sem SaaS**, logo sem novo subcontratante.
+- **`legal-counsel`:** confirmar o contacto direto (RoPA-10, a consulta da lista de oposição da DGC antes de cada lote, a linha de informação do art. 14.º e se a nota M1 do LinkedIn a precisa), a exclusão de empresários em nome individual do e-mail frio, a página de comparação com o civils.ai (artigo 02), os e-mails de onboarding e conversão, e a retenção citada em `winback`. Decisão do `gtm` para `legal/subprocessors.md`: **registo de contactos em ficheiro privado, sem SaaS**, logo sem novo subcontratante.
 - **Lançamento (09):** reverificar preços de diretórios, regras de plataformas e limites do LinkedIn; ligar a analítica e os eventos; abrir a avaliação de 5 folhas se a landing a anunciar.
 - **Crescimento (10):** KPIs, UTM, calendário, backlog de briefs, veredicto de canais em L+30.
 
@@ -227,7 +227,7 @@ Tarefas **de outras fases** de que este plano depende (já abertas ou a abrir pe
 | O fundador não tem audiência própria e 5 h/semana: o LinkedIn orgânico pode não chegar a ninguém | Médio: o conteúdo rende pouco | Stop-loss do §5; cortar para 1 publicação por semana e passar as horas ao contacto direto |
 | Contacto direto: compliance (empresas individuais, art. 13.º-A da Lei 41/2004, LinkedIn contra automatização) e baixa taxa de resposta (< 8 %) | Médio-alto: sanção ou canal fechado | Só pessoas coletivas, manual, 2 toques, oposição imediata; revisão do `legal-counsel` antes do lote 1; T1 só com ≥ 40 contactos |
 | Pesquisa e SERP de Portugal inspecionados com ferramentas só dos EUA; dificuldade e volumes de SEO sem confiança | Médio | Search Console depois de L; reabrir `keywords.csv` em L+30 |
-| Mensagens com alegações que o produto ainda não suporta (IA, precisão, erros e omissões, «5 folhas grátis» se a avaliação não abrir) | Alto: confiança e lei | Registo de alegações em `messaging.md` §6; reconferir na fase 09 contra o produto em produção |
+| Mensagens com alegações que o produto ainda não suporta (IA, precisão, erros e omissões, «5 folhas grátis» se a avaliação não abrir) | Alto: confiança e lei | Registo de alegações em `messaging.md` §6; reconferir na fase 09 contra o produto em produção. A FAQ da landing diz que cada conta nova tem 5 folhas de avaliação: se as contas não estiverem abertas ao público em L, **retirar essa frase** (modo `waitlist`) |
 
 ## Registo de decisões do `gtm`
 
@@ -253,3 +253,11 @@ Este agente não dispõe de ferramenta para lançar subagentes: o orquestrador d
 4. *«20 publicações em 30 dias para um fundador sem audiência é desperdício.»* — Por isso 6 são opcionais, há stop-loss e o contacto direto tem prioridade nas horas.
 5. *«O preço comparado com o civils.ai é o melhor argumento e foi bloqueado.»* — O PRD §7 regra 3 exige revisão legal e as conversões de moeda do concorrente (sem código de moeda) são frágeis; fica no artigo 02, após revisão.
 6. *«Todas as pontuações do Bullseye são subjetivas.»* — Verdade: etiquetadas como julgamento; o que decide são os testes e os stop-losses.
+
+### Segunda passagem (2026-11-28, depois de a fase `legal` fechar `docs/07-compliance.md`)
+
+Também não disponho de ferramenta para lançar subagentes: a passagem seguinte é minha, contra as «Restrições para o `gtm`» de `docs/07-compliance.md` §9, uma a uma. O `devils-advocate` continua por correr (pedido ao orquestrador).
+
+- **n.º 1 (dados na UE):** a landing diz «armazenamento privado na UE» sobre os PDF e não diz «dados só na UE»: conforme. · **n.º 2 e 3 (IA, precisão):** nenhuma ocorrência na landing, posts, e-mails nem briefs (grep feito). · **n.º 4 (erros e omissões, CCP):** nenhuma. · **n.º 5 (civils.ai):** comparação só no artigo 02, **bloqueada** até cumprir as alíneas (a) a (f). · **n.º 6 (depoimentos, escassez):** nenhum; preço de lançamento opcional, sem preço riscado nem contagem. · **n.º 7 (contacto direto):** **lacuna encontrada e corrigida** (faltava a consulta da lista de oposição da DGC e a nota sobre remetente e art. 14.º em `launch/outbound.md` §2). · **n.º 8 (testes A/B com identificadores):** as alternativas de título rodam-se à mão, sem ferramenta. · **n.º 10 (reembolso):** a landing repete os 14 dias na primeira compra, como nos Termos. · **n.º 11 (prazos, «sem erros»):** nenhuma ocorrência.
+- **Objeção nova, de um comprador cético:** «5 folhas de avaliação grátis, mas o botão diz "Pedir demonstração": qual é a verdade?» Resposta: o modo `waitlist` é uma decisão de CTA (D-GTM-1), não de produto; a variante `live` está pronta e a FAQ já diz o que existe. Fica como pressuposto a confirmar em L-7.
+

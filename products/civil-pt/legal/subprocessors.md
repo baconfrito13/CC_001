@@ -2,9 +2,9 @@
 
 # Subcontratantes e destinatários — Rastoplan
 
-**Versão:** 1 · **Data:** 2026-11-28 · **Reconciliado com o código em:** 2026-11-28 (parcial: a construção decorre; Supabase e Sentry ainda não estão no código; ver `legal/ropa.md` §6)
+**Versão:** 2 · **Data:** 2026-11-28 · **Reconciliado com o código em:** 2026-11-28 (*commit* `643951e`, slices S-01 a S-05): Supabase, Stripe, Resend e PostHog estão no código; **Sentry ainda não** (S-08, opcional); Vercel é a plataforma de alojamento (`vercel.json`, funções e *cron*). Ver `legal/ropa.md` §6
 
-> Um fornecedor entra aqui se tratar dados pessoais do produto. Se estiver no código ou na arquitetura e não estiver aqui, a lista está errada; se estiver aqui e não estiver no código, remover. Fontes dos factos de cada linha: páginas oficiais dos fornecedores lidas em **2026-11-28** (URL na secção 2); transferências e DPF: secção 3.
+> Um fornecedor entra aqui se tratar dados pessoais do produto. Se estiver no código ou na arquitetura e não estiver aqui, a lista está errada; se estiver aqui e não estiver no código, remover. **Condição de publicação (R18):** os fornecedores opcionais (PostHog, Sentry) só constam da Política de Privacidade e de Cookies se estiverem ativos no go-live; se o fundador não os ativar (HT-08), retirar as linhas correspondentes das páginas, do RoPA e desta lista antes de publicar. Fontes dos factos de cada linha: páginas oficiais dos fornecedores lidas em **2026-11-28** (URL na secção 2); transferências e DPF: secção 3.
 
 ## 1. Lista
 
@@ -72,3 +72,4 @@ Novo fornecedor ou mudança relevante → atualizar este ficheiro, o RoPA e a Po
 | Data | Alteração | Aviso a clientes B2B | Autor |
 |---|---|---|---|
 | 2026-11-28 | Criação | N/A (sem clientes) | legal-counsel |
+| 2026-11-28 | v2: reconciliação com o código (nenhum fornecedor novo; Sentry por integrar; sem alteração de papéis) | N/A (sem clientes) | legal-counsel |

@@ -181,6 +181,13 @@ successBody: Thank you. We will reply by email to arrange the demo.
 - Launch price (optional, only while `FOUNDER_PRICE_SLOTS` > 0): on the "Company" plan show "Launch price: 79 EUR a month for the first 10 companies, kept for as long as the subscription stays active". No strikethrough price, no countdown; the 99 EUR price has never been charged.
 - Fire `demo_requested` on form submit (PRD §9).
 
+## headline alternates (hero.title, waitlist and live)
+# Not part of the dictionary: used to rotate the headline by hand (one variant at a time, 2 weeks each, read as visits -> `demo_requested`). No A/B tool: `docs/07-compliance.md` section 9 item 8 forbids them with identifiers. At about 300 visits in 30 days there is no statistical significance, so this is a qualitative read, cross-checked with direct-outreach replies. No new claims.
+hero.title.A (base): Every quantity, traced to the sheet
+hero.title.B (outcome): A bill of quantities you can defend, number by number
+hero.title.C (mechanism): From vector PDF to quantities confirmed on the drawing
+hero.title.D (problem): Where does this number come from? The Trace sheet answers
+
 ## live variant (use in phase 09, once plans have `stripePriceId`/`checkoutUrl` and the evaluation is open)
 hero.primaryCta: Start with 5 free sheets
 hero.secondaryCta: Request a demo

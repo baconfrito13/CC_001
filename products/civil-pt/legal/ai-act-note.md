@@ -4,7 +4,7 @@
 
 > Regulamento (UE) 2024/1689 (Regulamento da IA), alterado pelo Regulamento (UE) 2026/1744 (Omnibus Digital da IA; JO de 24-07-2026; em vigor desde 27-07-2026). Estado de aplicação verificado em **2026-11-28** na página da Comissão (https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai) e em resumos de escritórios de advogados (EUR-Lex não abre por WebFetch: fonte secundária). Reverificar se tiverem passado mais de 90 dias (**2027-02-26**) ou se US-07 avançar.
 
-**Versão:** 1 · **Data:** 2026-11-28 · **Baseado em:** `docs/02-product.md` (§5.4, §7, US-07), `docs/04-architecture.md` (§1, §8), `docs/adr/0008-ai-policy.md`, `legal/ropa.md`
+**Versão:** 1 · **Data:** 2026-11-28 · **Baseado em:** `docs/02-product.md` (§5.4, §7, US-07), `docs/04-architecture.md` (§1, §8), `docs/adr/0008-ai-policy.md`, `legal/ropa.md` (v2; `@anthropic-ai/sdk` continua ausente do código em 2026-11-28)
 
 ## 1. Descrição do sistema
 

@@ -1,4 +1,4 @@
-[//]: # "Rascunho preparado por um agente da fábrica. Não constitui aconselhamento jurídico. Inventário feito a partir de docs/04-architecture.md §14 (a aplicação ainda não existia): repetir a análise do código na integração e acrescentar aqui qualquer cookie ou chave de armazenamento nova. A validade do consentimento (180 dias) tem de ser igual a CONSENT_MAX_AGE_SECONDS e a duração do cookie de sessão (30 dias) igual à configuração da aplicação."
+[//]: # "Rascunho preparado por um agente da fábrica. Não constitui aconselhamento jurídico. Inventário feito a partir de docs/04-architecture.md §14 e reconciliado a 2026-11-28 com o código da aplicação (consentimento e PostHog verificados em app/src; cookie do Supabase por configurar): repetir a análise do código no go-live e acrescentar aqui qualquer cookie ou chave de armazenamento nova. A validade do consentimento (180 dias) tem de ser igual a CONSENT_MAX_AGE_SECONDS e a duração do cookie de sessão (30 dias) tem de ser imposta no código: por omissão a biblioteca do Supabase usa 400 dias (docs/07-compliance.md, R06)."
 
 # Política de Cookies
 

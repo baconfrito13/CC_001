@@ -4,11 +4,11 @@
 
 > RGPD art. 35.º; Regulamento n.º 1/2018 da CNPD (lista de tratamentos sujeitos a AIPD); critérios do WP248 rev.01 (Grupo de Trabalho do Artigo 29.º, subscritos pelo CEPD). Objetivo: decidir, com razões, se é obrigatória uma avaliação de impacto antes do lançamento.
 
-**Versão:** 1 · **Data:** 2026-11-28 · **Baseado em:** `legal/ropa.md` v1, `docs/04-architecture.md`
+**Versão:** 2 · **Data:** 2026-11-28 · **Baseado em:** `legal/ropa.md` v2 (reconciliado com o código a 2026-11-28), `docs/04-architecture.md`
 
 ## 1. Resumo do tratamento
 
-O Rastoplan é um SaaS B2B para orçamentistas de construção em Portugal. Os titulares são os utilizadores profissionais (≈ 6 contas ativas e ≈ 71 criadas a 12 meses no cenário base; universo nomeável ≈ 5 600 contas) e, de forma acessória, as pessoas nomeadas nas peças que carregam (nomes e assinaturas em carimbos). Dados: e-mail, identificador interno, estado da conta, ficheiros PDF e resultados de medição, dados de pagamento (no Stripe), contadores de abuso (HMAC de IP e de e-mail), erros sem PII e, com consentimento, estatísticas pseudónimas. Não há categorias especiais, menores, geolocalização, biometria nem decisões automatizadas sobre pessoas. **Não há IA no MVP** (ADR 0008). Fornecedores: Supabase, Vercel, Stripe, Resend, PostHog, Sentry (RoPA-01 a RoPA-12; `legal/subprocessors.md`). Armazenamento na UE (Frankfurt) com acesso de apoio a partir de fora da UE em casos limitados (SCC).
+O Rastoplan é um SaaS B2B para orçamentistas de construção em Portugal. Os titulares são os utilizadores profissionais (≈ 6 contas ativas e ≈ 71 criadas a 12 meses no cenário base; universo nomeável ≈ 5 600 contas) e, de forma acessória, as pessoas nomeadas nas peças que carregam (nomes e assinaturas em carimbos). Dados: e-mail, identificador interno, estado da conta, ficheiros PDF e resultados de medição, dados de pagamento (no Stripe), contadores de abuso (HMAC de IP e de e-mail) e uma impressão digital SHA-256 do e-mail para limitar a avaliação gratuita (pseudónimo, conservado até 12 meses após a concessão se a conta for eliminada), erros sem PII e, com consentimento, estatísticas pseudónimas. Não há categorias especiais, menores, geolocalização, biometria nem decisões automatizadas sobre pessoas. **Não há IA no MVP** (ADR 0008). Fornecedores: Supabase, Vercel, Stripe, Resend, PostHog, Sentry (RoPA-01 a RoPA-12; `legal/subprocessors.md`). Armazenamento na UE (Frankfurt) com acesso de apoio a partir de fora da UE em casos limitados (SCC).
 
 ## 2. Casos de AIPD obrigatória (art. 35.º, n.º 3)
 
@@ -50,7 +50,7 @@ O Rastoplan é um SaaS B2B para orçamentistas de construção em Portugal. Os t
 
 ## 5. Decisão
 
-- [x] **AIPD não necessária.** Razões: nenhum caso do art. 35.º, n.º 3, nenhum tipo da lista da CNPD e 0 de 9 critérios do WP248. Medidas já previstas: minimização (e-mail como único dado de conta; sem palavra-passe), IP e e-mail só como HMAC, retenções curtas (24 h a 30 dias), isolamento por conta com RLS, UE por defeito, analítica só com consentimento, sem decisões automatizadas, sem IA. **Rever se:** US-07 (IA) for ativada, for criada monitorização do trabalho dos utilizadores, forem recolhidas categorias especiais, o número de titulares crescer para dezenas de milhares, ou houver cruzamento de dados com fontes externas.
+- [x] **AIPD não necessária.** Razões: nenhum caso do art. 35.º, n.º 3, nenhum tipo da lista da CNPD e 0 de 9 critérios do WP248. Medidas já previstas: minimização (e-mail como único dado de conta; sem palavra-passe), IP e e-mail só como código com chave (HMAC) ou impressão digital (SHA-256, avaliação gratuita), retenções curtas (24 h a 30 dias; 12 meses para a impressão digital da avaliação), isolamento por conta com RLS, UE por defeito, analítica só com consentimento, sem decisões automatizadas, sem IA. **Rever se:** US-07 (IA) for ativada, for criada monitorização do trabalho dos utilizadores, forem recolhidas categorias especiais, o número de titulares crescer para dezenas de milhares, ou houver cruzamento de dados com fontes externas.
 - [ ] **AIPD necessária.** — não se aplica.
 
 ## 6. Esboço mínimo de uma AIPD

@@ -22,7 +22,7 @@ O {{site.name}} é uma aplicação web para quem orça obras (empreiteiros, sube
 O {{site.name}} destina-se exclusivamente a utilização profissional. Ao criar uma conta ou comprar, declara que atua no âmbito de uma atividade comercial, industrial, artesanal ou profissional (e não como consumidor) e que tem pelo menos 18 anos. Não vendemos a consumidores. Nada nestes Termos reduz os direitos imperativos que a lei confira a quem, apesar desta declaração, seja consumidor.
 
 - Forneça informação verdadeira e mantenha-a atualizada. O acesso faz-se por um código de 6 dígitos ou por uma ligação enviados para o seu e-mail: mantenha a sua caixa de correio segura e avise-nos em [{{contact.supportEmail}}](mailto:{{contact.supportEmail}}) se suspeitar de utilização não autorizada. É responsável pelo que acontece na sua conta.
-- Cada conta tem um só utilizador e não pode ser partilhada. A avaliação gratuita é limitada a uma por endereço de e-mail e não pode ser contornada com várias contas.
+- Cada conta tem um só utilizador e não pode ser partilhada. A avaliação gratuita é limitada a uma por endereço de e-mail (as variantes do mesmo endereço, como as que usam o sinal «+», contam como o mesmo) e não pode ser contornada com várias contas.
 - Confirma que tem poderes para vincular a sua organização.
 
 ## 3. Planos, preços e pagamento

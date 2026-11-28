@@ -1,4 +1,4 @@
-[//]: # "Draft prepared by a factory agent. Not legal advice. Inventory built from docs/04-architecture.md section 14 (the application did not exist yet): repeat the code scan at integration and add any new cookie or storage key here. The consent validity (180 days) must equal CONSENT_MAX_AGE_SECONDS and the session cookie duration (30 days) must equal the application configuration. English is a translation of the Portuguese text, which prevails."
+[//]: # "Draft prepared by a factory agent. Not legal advice. Inventory built from docs/04-architecture.md section 14 and reconciled on 2026-11-28 with the application code (consent and PostHog verified in app/src; the Supabase cookie still to be configured): repeat the code scan at go-live and add any new cookie or storage key here. The consent validity (180 days) must equal CONSENT_MAX_AGE_SECONDS and the session cookie duration (30 days) must be enforced in code: by default the Supabase library uses 400 days (docs/07-compliance.md, R06). English is a translation of the Portuguese text, which prevails."
 
 # Cookie Policy
 

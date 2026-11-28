@@ -1,6 +1,6 @@
 # Calendário de ações públicas — Rastoplan
 
-> Cada linha é uma ação **do fundador** (Claude não publica, não envia e não paga). Hora de Lisboa; UTC = Lisboa até 2027-03-27. **L = 2027-02-02 (terça-feira), proposta condicionada** aos portões de `docs/08-gtm.md` §12; se algum falhar, todas as datas deslocam-se em bloco. Os IDs `GTM-xx` são provisórios: o *checkpoint* converte-os em `HT-xx` em `HUMAN_TASKS.md` (esta fase não edita esse ficheiro). Tempo por tarefa ≤ 5 min; total ≈ 1,7 h em 6 semanas (fora as demonstrações: ≈ 15 min cada, até 10 em 30 dias). `go_live` é `approval`: nada do dia L em diante é agendado antes de o go-live estar aprovado (`/lancar`).
+> Cada linha é uma ação **do fundador** (Claude não publica, não envia e não paga). Hora de Lisboa; UTC = Lisboa até 2027-03-27. **L = 2027-02-02 (terça-feira), proposta condicionada** aos portões de `docs/08-gtm.md` §12; se algum falhar, todas as datas deslocam-se em bloco. Os IDs `GTM-xx` são provisórios: o *checkpoint* converte-os em `HT-xx` em `HUMAN_TASKS.md` (GTM-01 a GTM-20 → HT-10 a HT-29) (esta fase não edita esse ficheiro). Tempo por tarefa ≤ 5 min; total ≈ 1,7 h em 6 semanas (fora as demonstrações: ≈ 15 min cada, até 10 em 30 dias). `go_live` é `approval`: nada do dia L em diante é agendado antes de o go-live estar aprovado (`/lancar`).
 
 | Data (Lisboa) | Hora | Plataforma | Recurso | Tarefa | Ação |
 |---|---|---|---|---|---|

@@ -22,7 +22,7 @@ These Terms govern the use of {{site.name}} ([{{site.url}}]({{site.url}})), prov
 {{site.name}} is for professional use only. By creating an account or buying, you declare that you act within a commercial, industrial, craft or professional activity (and not as a consumer) and that you are at least 18 years old. We do not sell to consumers. Nothing in these Terms reduces the mandatory rights that the law gives to anyone who, despite this declaration, is a consumer.
 
 - Provide true information and keep it up to date. Access is by a 6-digit code or a link sent to your e-mail: keep your mailbox secure and tell us at [{{contact.supportEmail}}](mailto:{{contact.supportEmail}}) if you suspect unauthorised use. You are responsible for what happens in your account.
-- Each account has a single user and may not be shared. The free trial is limited to one per e-mail address and may not be circumvented with several accounts.
+- Each account has a single user and may not be shared. The free trial is limited to one per e-mail address (variants of the same address, such as those using the "+" sign, count as the same one) and may not be circumvented with several accounts.
 - You confirm that you have authority to bind your organisation.
 
 ## 3. Plans, prices and payment
