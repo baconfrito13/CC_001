@@ -28,3 +28,15 @@ export class ConsoleEmailSender implements EmailSender {
       .find((m) => m.to.toLowerCase() === to.toLowerCase());
   }
 }
+
+/**
+ * Is this the console sender? Checked by shape, not `instanceof`: Next bundles route handlers
+ * separately and a class can end up defined twice, so an object made in one bundle would fail
+ * the check in another.
+ */
+export function isConsoleEmailSender(sender: EmailSender): sender is ConsoleEmailSender {
+  return (
+    sender.name === "console" &&
+    typeof (sender as ConsoleEmailSender).lastTo === "function"
+  ); // reason: shape check before use
+}

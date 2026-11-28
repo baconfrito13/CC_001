@@ -137,3 +137,13 @@ export class MemoryObjectStorage implements ObjectStorage {
     return given.length === expected.length && timingSafeEqual(given, expected);
   }
 }
+
+/** Is this the memory storage? By shape, not `instanceof` (see `isConsoleEmailSender`). */
+export function isMemoryObjectStorage(
+  storage: ObjectStorage,
+): storage is MemoryObjectStorage {
+  return (
+    storage.name === "memory" &&
+    typeof (storage as MemoryObjectStorage).verifySignedUrl === "function" // reason: shape check before use
+  );
+}

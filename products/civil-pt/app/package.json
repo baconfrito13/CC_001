@@ -21,7 +21,8 @@
     "seed": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/seed.mts",
     "fixtures": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-fixtures.mts",
     "ggeo": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/register-ts-resolver.mjs scripts/ggeo-metrics.mts",
-    "test:pg": "vitest run --config vitest.pg.config.mts"
+    "test:pg": "vitest run --config vitest.pg.config.mts",
+    "emails": "UPDATE_TEMPLATES=1 vitest run tests/unit/login-email.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

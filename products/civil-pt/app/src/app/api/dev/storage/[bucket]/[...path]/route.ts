@@ -2,7 +2,7 @@ import { problem } from "@/lib/core/problem";
 import { devRoutesEnabled } from "@/lib/dev";
 import { getEnv } from "@/lib/env";
 import { getObjectStorage } from "@/lib/storage";
-import { MemoryObjectStorage } from "@/lib/storage/memory";
+import { isMemoryObjectStorage } from "@/lib/storage/memory";
 import { assertObjectPath } from "@/lib/storage/paths";
 import { BUCKETS, type Bucket } from "@/lib/storage/types";
 
@@ -23,7 +23,7 @@ async function resolve(
   const env = getEnv();
   if (!devRoutesEnabled(env)) return { response: problem(404, "not_found") } as const;
   const storage = await getObjectStorage();
-  if (!(storage instanceof MemoryObjectStorage))
+  if (!isMemoryObjectStorage(storage))
     return { response: problem(404, "not_found") } as const;
 
   const { bucket, path: segments } = await params;

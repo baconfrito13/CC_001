@@ -18,8 +18,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: authCopy[locale].confirm.metaTitle,
     robots: { index: false, follow: false },
-    // The address carries the one-time token: never send it to other sites as a referrer.
-    referrer: "no-referrer",
+    // The address carries the one-time token: other sites get no referrer at all. (Not
+    // "no-referrer": that makes the browser send `Origin: null` with the form POST, which the
+    // same-origin check of /api/auth/confirm rightly refuses.)
+    referrer: "same-origin",
   };
 }
 

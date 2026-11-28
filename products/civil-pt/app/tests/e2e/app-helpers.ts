@@ -33,7 +33,7 @@ export async function readLogin(page: Page, to: string) {
   const response = await page.request.get(
     `/api/dev/mailbox?to=${encodeURIComponent(to)}`,
   );
-  expect(response.status(), `mailbox of ${to}`).toBe(200);
+  expect(response.status(), `mailbox of ${to}: ${await response.text()}`).toBe(200);
   const { text } = (await response.json()) as { text: string };
   const code = /^\s{4}(\d{6})$/m.exec(text)?.[1] ?? "";
   const link = /https?:\/\/\S+\/auth\/confirm\?\S+/.exec(text)?.[0] ?? "";
@@ -129,3 +129,49 @@ export const fileOf = (name: string, buffer: Buffer) => ({
   mimeType: name.endsWith(".pdf") ? "application/pdf" : "application/octet-stream",
   buffer,
 });
+
+// ---- Uploading through the page --------------------------------------------------------------
+
+export interface UploadResult {
+  documentId: string;
+  uploadUrl: string;
+  /** `uploads/<user>/<project>/<document>.pdf`: the key the dev inspector understands. */
+  objectKey: string;
+}
+
+/** Choose a file in the upload control and capture what the page registered. */
+export async function chooseFile(
+  page: Page,
+  file: string | { name: string; mimeType: string; buffer: Buffer },
+  locale: "pt" | "en" = "pt",
+) {
+  const registered = page.waitForResponse(
+    (r) =>
+      /\/api\/projects\/[^/]+\/documents$/.test(r.url()) &&
+      r.request().method() === "POST",
+  );
+  await page.getByLabel(T.projects[locale].project.chooseFile).setInputFiles(file);
+  const response = await registered;
+  const body = (await response.json().catch(() => ({}))) as Partial<UploadResult>;
+  const objectKey = body.uploadUrl
+    ? new URL(body.uploadUrl, "http://x").pathname.replace("/api/dev/storage/", "")
+    : "";
+  return { status: response.status(), ...body, objectKey } as {
+    status: number;
+  } & Partial<UploadResult>;
+}
+
+/** Every request the page makes: the URL, the method and the size of the body it announces. */
+export function recordRequests(page: Page) {
+  const done: Promise<{ url: string; method: string; bytes: number }>[] = [];
+  page.on("requestfinished", (request) => {
+    done.push(
+      request.allHeaders().then((headers) => ({
+        url: request.url(),
+        method: request.method(),
+        bytes: Number(headers["content-length"] ?? 0),
+      })),
+    );
+  });
+  return { all: () => Promise.all(done) };
+}

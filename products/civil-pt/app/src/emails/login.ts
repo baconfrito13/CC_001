@@ -111,7 +111,7 @@ export function supabaseLoginTemplate(): string {
   const link = "{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email";
   const part = (locale: Locale) => {
     const html = body(locale, "{{ .Token }}", link, escapeHtml);
-    return htmlDocument(locale, html, link);
+    return htmlDocument(locale, html, escapeHtml(link));
   };
   return `{{ if eq (index .Data "locale") "en" }}${part("en")}{{ else }}${part("pt")}{{ end }}\n`;
 }

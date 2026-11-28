@@ -1,0 +1,39 @@
+{{ if eq (index .Data "locale") "en" }}<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#f5f6f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#14202b">
+<div style="display:none;max-height:0;overflow:hidden">A 6-digit code valid for 10 minutes.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:8px;padding:32px">
+<tr><td>
+<p style="margin:0 0 16px">Hello,</p>
+<p style="margin:0 0 8px">Your code to sign in to Rastoplan is:</p>
+<p style="margin:0 0 16px;font-size:32px;letter-spacing:8px;font-weight:700">{{ .Token }}</p>
+<p style="margin:0 0 24px;color:#4a5a69">The code is valid for 10 minutes and can be used once.</p>
+<p style="margin:0 0 12px">Prefer a link? Open it and press “Sign in” on the page that appears:</p>
+<p style="margin:0 0 24px"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:12px 20px;background:#14202b;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600">Open the sign-in page</a></p>
+<p style="margin:0 0 16px;color:#4a5a69">If you did not ask for this code, ignore this email: nobody signs in without it.</p>
+<p style="margin:0">The Rastoplan team</p>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>
+{{ else }}<!doctype html>
+<html lang="pt-PT">
+<body style="margin:0;padding:24px;background:#f5f6f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#14202b">
+<div style="display:none;max-height:0;overflow:hidden">Código de 6 dígitos válido durante 10 minutos.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:8px;padding:32px">
+<tr><td>
+<p style="margin:0 0 16px">Olá,</p>
+<p style="margin:0 0 8px">O seu código para entrar no Rastoplan é:</p>
+<p style="margin:0 0 16px;font-size:32px;letter-spacing:8px;font-weight:700">{{ .Token }}</p>
+<p style="margin:0 0 24px;color:#4a5a69">O código é válido durante 10 minutos e só pode ser usado uma vez.</p>
+<p style="margin:0 0 12px">Prefere abrir uma ligação? Abra-a e carregue em «Entrar» na página que aparece:</p>
+<p style="margin:0 0 24px"><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:12px 20px;background:#14202b;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600">Abrir a página de entrada</a></p>
+<p style="margin:0 0 16px;color:#4a5a69">Se não pediu este código, ignore este email: ninguém entra sem ele.</p>
+<p style="margin:0">A equipa Rastoplan</p>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>
+{{ end }}

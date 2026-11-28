@@ -59,7 +59,8 @@ runs with no account:
 | `DATA_ADAPTER` | `memory` (loads the demo accounts) | `supabase` | the ledger lives in SQL functions (`supabase/migrations`) |
 | `STORAGE_ADAPTER` | `memory` | `supabase` | private buckets `uploads` and `geometry` |
 | `EMAIL_ADAPTER` | `console` (prints, keeps an outbox) | `resend` | needs `EMAIL_FROM` |
-| `AUTH_ADAPTER` / `PAYMENTS_ADAPTER` | `mock` | `supabase` / `stripe` | implemented in slices S-03 / S-07 |
+| `AUTH_ADAPTER` | `mock` (needs `DATA_ADAPTER=memory`) | `supabase` | code + link sign-in (S-03); the mock sends the real email through `EMAIL_ADAPTER` |
+| `PAYMENTS_ADAPTER` | `mock` | `stripe` | implemented in slice S-07 |
 
 **Production refuses the test adapters**: `src/instrumentation.ts` validates the environment
 when the server starts, and every request answers 500 while it is invalid. `next start` always
@@ -67,11 +68,39 @@ runs with `NODE_ENV=production`, so local production builds and the e2e suite se
 `ALLOW_TEST_ADAPTERS=true` (ignored on a Vercel production deployment). Never set it on a real
 deployment.
 
+### Development routes (test mode only)
+
+While every test adapter is active the app also serves `/api/dev/*`, which the e2e suite uses and which
+answers 404 otherwise (`src/lib/dev.ts`; production refuses the adapters they need, so they cannot exist there):
+
+| Route | What |
+|---|---|
+| `GET /api/dev/mailbox?to=<email>` | the last email sent to that address (the sign-in code and link) |
+| `PUT/GET /api/dev/storage/<bucket>/<path>?exp&sig&op` | stands in for Supabase Storage: the signed URLs of the memory adapter point here |
+| `GET /api/dev/state[?object=<bucket>/<path>]` | object counts and the recent server events, or whether one object exists |
+
+## Sign-in, projects and uploads (slice S-03)
+
+- **Sign-in** (`src/lib/auth`): the person asks for a code; the email carries a 6-digit code and a link to
+  `/<locale>/auth/confirm`, a page that only shows the button "Entrar": the token is used by that button's POST
+  (`/api/auth/confirm`) and nothing else, so mail scanners cannot burn it. Five wrong codes lock the email for 15
+  minutes and rotate the code (`AuthService`). `proxy.ts` sends anonymous visitors of `/<locale>/app/*` to
+  `/<locale>/entrar` (302); pages and routes check the session again. The Supabase email template is generated:
+  `npm run emails` writes `supabase/templates/login.html`.
+- **Projects and uploads** (`src/lib/documents`): the PDF never passes through the application. `POST
+  /api/projects/:id/documents` returns a signed URL for the private `uploads` bucket, the browser sends the file
+  there, `POST /api/documents/:id/finalize` reads it from storage, checks `%PDF-`, size and pages, creates one sheet
+  per page and detects the scale from the page text. Anything refused or abandoned is removed (object and row);
+  `GET /api/cron/maintenance` (Bearer `CRON_SECRET`, every minute on Vercel) removes uploads older than 10 minutes.
+- **Thumbnails** are drawn in the browser with pdf.js (`src/lib/pdf-client`) from a short-lived download URL.
+- **Scale** (`src/lib/scale`): `detectScale` reads "ESC. 1/100" and friends; two different scales on a page means
+  "not detected" (the person chooses). `PUT /api/sheets/:id/scale` stores a value from 1:1 to 1:10000.
+
 ## Database (`supabase/`)
 
 `migrations/` holds the schema: 20 tables, RLS on every one, column-level grants, the sheet
-ledger (lots and reservations) as `SECURITY DEFINER` functions callable by the service role
-only, and the storage policies. `tests/shim.sql` stands in for the parts of a Supabase project
+ledger (lots and reservations) and the project/document/sheet functions as `SECURITY DEFINER`
+functions callable by the service role only, and the storage policies. `tests/shim.sql` stands in for the parts of a Supabase project
 the migrations assume (roles, `auth`, `storage`); it is test-only. `seed.sql` is generated.
 Apply with `supabase db push --linked` (migrations first, then the app).
 
@@ -84,6 +113,9 @@ Apply with `supabase db push --linked` (migrations first, then the app).
 | `src/content/legal/` | Legal documents rendered from `{{placeholders}}` at build time |
 | `src/app/tokens.css` | Brand tokens, generated: never edit by hand |
 | `src/lib/{core,data,db,storage,email,supabase}` | Foundation: problem+json, structured logger, the data contract (memory and SQL), storage and email adapters |
+| `src/lib/{auth,documents,scale,events.ts}`, `src/emails` | Sign-in, projects/uploads/sheets, scale detection, the server event dictionary, the sign-in email |
+| `src/content/app/{auth,projects}.ts` | Copy of the signed-in area (typed `Record<Locale, …>`; a test compares the keys) |
+| `src/components/{app-shell,auth,projects}` | The signed-in header, the sign-in form, the project page (upload, thumbnails, scale) |
 | `src/lib/env.ts`, `src/instrumentation.ts` | Every variable validated with zod; production boot guard |
 | `supabase/` | Migrations, seed, SQL test shim |
 | `tests/{unit,contract,rls,pg,e2e}` | Vitest (unit, memory-vs-SQL contract, RLS), real-Postgres suite, Playwright (one e2e file per story from the first product slice on) |

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProjectsCopy } from "@/content/app/projects";
 import type { PublicDocument, PublicSheet } from "@/lib/documents/dto";
 import { fill } from "@/lib/format";
-import { renderThumbnails } from "@/lib/pdf-client/thumbnails";
 import { SheetCard, type ThumbnailState } from "./SheetCard";
 import { browserTransport, runUpload, type UploadOutcome } from "./upload";
 
@@ -15,43 +15,8 @@ type UploadState =
 
 type Notice = "rejected" | "interrupted" | "rate_limited" | "error";
 
-const THUMBNAIL_WIDTH = 280;
-
-/** Thumbnails of one document: the PDF is read from a signed URL and drawn in the browser. */
-function useThumbnails(document: PublicDocument): Record<number, ThumbnailState> {
-  const [thumbnails, setThumbnails] = useState<Record<number, ThumbnailState>>({});
-  const pages = document.sheets.map((sheet) => sheet.pageNo).join(",");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const wanted = pages.split(",").map(Number);
-    (async () => {
-      const response = await fetch(`/api/documents/${document.id}/url`).catch(() => null);
-      const body = response?.ok
-        ? ((await response.json().catch(() => null)) as { url?: string } | null)
-        : null;
-      if (controller.signal.aborted) return;
-      if (!body?.url) {
-        setThumbnails(Object.fromEntries(wanted.map((page) => [page, null])));
-        return;
-      }
-      await renderThumbnails({
-        url: body.url,
-        pages: wanted,
-        width: THUMBNAIL_WIDTH,
-        signal: controller.signal,
-        onThumbnail: (pageNo, dataUrl) => {
-          if (!controller.signal.aborted) {
-            setThumbnails((current) => ({ ...current, [pageNo]: dataUrl }));
-          }
-        },
-      });
-    })();
-    return () => controller.abort();
-  }, [document.id, pages]);
-
-  return thumbnails;
-}
+// Browser only: pdf.js and its worker are never part of the server bundle.
+const ThumbnailRenderer = dynamic(() => import("./ThumbnailRenderer"), { ssr: false });
 
 function DocumentSection({
   document,
@@ -64,7 +29,11 @@ function DocumentSection({
   intl: string;
   onSheetChange: (sheet: PublicSheet) => void;
 }) {
-  const thumbnails = useThumbnails(document);
+  const [thumbnails, setThumbnails] = useState<Record<number, ThumbnailState>>({});
+  const pageList = document.sheets.map((sheet) => sheet.pageNo).join(",");
+  const onThumbnail = useCallback((pageNo: number, dataUrl: string | null) => {
+    setThumbnails((current) => ({ ...current, [pageNo]: dataUrl }));
+  }, []);
   const headingId = `document-${document.id}`;
   const size = `${new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(
     document.sizeBytes / (1024 * 1024),
@@ -73,6 +42,11 @@ function DocumentSection({
 
   return (
     <section aria-labelledby={headingId} className="space-y-4" data-testid="document">
+      <ThumbnailRenderer
+        documentId={document.id}
+        pages={pageList}
+        onThumbnail={onThumbnail}
+      />
       <div>
         <h3 id={headingId} className="font-display text-lg font-semibold">
           {document.fileName}
@@ -231,6 +205,7 @@ export function ProjectWorkspace({
             ref={noticeRef}
             tabIndex={-1}
             role="alert"
+            data-testid="upload-notice"
             className="flex items-start justify-between gap-3 rounded-lg border border-red-700 bg-card p-3 text-sm font-medium text-red-800 outline-none dark:text-red-300"
           >
             <p>{noticeText[notice]}</p>

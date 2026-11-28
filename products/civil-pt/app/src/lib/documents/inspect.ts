@@ -1,5 +1,5 @@
 import type { NewSheet } from "@/lib/data/types";
-import { EngineError, openPdf } from "@/lib/engine";
+import { openPdf } from "@/lib/engine";
 import { detectScale } from "@/lib/scale";
 
 /**
@@ -15,6 +15,10 @@ import { detectScale } from "@/lib/scale";
 export type InspectOutcome =
   | { ok: true; pageCount: number; sheets: NewSheet[] }
   | { ok: false; reason: "type" | "pages" };
+
+/** By name, not `instanceof`: route bundles can each hold their own copy of the class. */
+const isEngineError = (error: unknown): boolean =>
+  error instanceof Error && error.name === "EngineError";
 
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 
@@ -49,7 +53,7 @@ export async function inspectPdf(
     opened = await openPdf(bytes);
   } catch (error) {
     // A damaged or password-protected file: not something the product can measure.
-    if (error instanceof EngineError) return { ok: false, reason: "type" };
+    if (isEngineError(error)) return { ok: false, reason: "type" };
     throw error;
   }
 
@@ -83,8 +87,7 @@ export async function inspectPdf(
       page.cleanup();
     }
     return { ok: true, pageCount: opened.numPages, sheets };
-  } catch (error) {
-    if (error instanceof EngineError) return { ok: false, reason: "type" };
+  } catch {
     // A page that cannot be read means the file is damaged for our purposes.
     return { ok: false, reason: "type" };
   } finally {

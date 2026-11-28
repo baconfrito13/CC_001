@@ -1,9 +1,12 @@
-import { problem } from "@/lib/core/problem";
+import { z } from "zod";
+import { problem, zodErrors } from "@/lib/core/problem";
+import { getDataStore } from "@/lib/data";
+import { isMemoryDataStore } from "@/lib/data/memory";
 import { devRoutesEnabled } from "@/lib/dev";
 import { getEnv } from "@/lib/env";
 import { getEvents } from "@/lib/events";
 import { getObjectStorage } from "@/lib/storage";
-import { MemoryObjectStorage } from "@/lib/storage/memory";
+import { isMemoryObjectStorage } from "@/lib/storage/memory";
 import { BUCKETS, type Bucket } from "@/lib/storage/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +19,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   if (!devRoutesEnabled(getEnv())) return problem(404, "not_found");
   const storage = await getObjectStorage();
-  if (!(storage instanceof MemoryObjectStorage)) return problem(404, "not_found");
+  if (!isMemoryObjectStorage(storage)) return problem(404, "not_found");
 
   // `?object=uploads/<path>`: does that one object exist? (The counts below are global, which
   // parallel tests cannot rely on.)
@@ -38,6 +41,34 @@ export async function GET(request: Request) {
         props: event.props,
       })),
     },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+const BackdateSchema = z.strictObject({
+  projectId: z.uuid(),
+  backdateUploadsSeconds: z.number().int().min(1).max(86_400),
+});
+
+/**
+ * Test mode only: make the unfinished uploads of ONE project look older, so a test can see what
+ * the project page does with an upload that nobody finished ten minutes ago (US-02 criterion 4).
+ * Scoped to a project because tests run in parallel and must not age each other's uploads.
+ */
+export async function POST(request: Request) {
+  if (!devRoutesEnabled(getEnv())) return problem(404, "not_found");
+  const store = await getDataStore();
+  if (!isMemoryDataStore(store)) return problem(404, "not_found");
+  const parsed = BackdateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return problem(400, "invalid_request", { errors: zodErrors(parsed.error) });
+  }
+  const moved = store.workspace.backdatePending(
+    parsed.data.projectId,
+    parsed.data.backdateUploadsSeconds * 1000,
+  );
+  return Response.json(
+    { backdated: moved },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

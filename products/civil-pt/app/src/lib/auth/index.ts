@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { logger } from "@/lib/core/logger";
 import { getDataStore } from "@/lib/data";
-import { MemoryDataStore } from "@/lib/data/memory";
+import { isMemoryDataStore } from "@/lib/data/memory";
 import { getEmailSender } from "@/lib/email";
 import { type Env, getEnv } from "@/lib/env";
 import { getEvents } from "@/lib/events";
@@ -28,7 +28,7 @@ export async function createAuthProvider(env: Env): Promise<AuthProvider> {
     );
   }
   const store = await getDataStore();
-  if (!(store instanceof MemoryDataStore)) {
+  if (!isMemoryDataStore(store)) {
     // parseEnv refuses AUTH_ADAPTER=mock without DATA_ADAPTER=memory; this is the belt.
     throw new Error("AUTH_ADAPTER=mock needs DATA_ADAPTER=memory");
   }

@@ -344,6 +344,21 @@ export class MemoryWorkspace implements Workspace {
 
   // Test and demo support (the SQL side gets this from the seed and from `auth.users`).
 
+  /**
+   * Make the pending uploads of one project look `ms` older (test mode: the e2e suite cannot
+   * wait ten minutes to see an upload become stale). Returns how many it moved.
+   */
+  backdatePending(projectId: string, ms: number): number {
+    let moved = 0;
+    for (const doc of this.documents.values()) {
+      if (doc.projectId === projectId && doc.status === "pending_upload") {
+        doc.createdAt = new Date(doc.createdAt.getTime() - ms);
+        moved += 1;
+      }
+    }
+    return moved;
+  }
+
   /** What slice S-04 does when a sheet finishes processing: used by tests of scale rules. */
   setSheetStatus(sheetId: string, status: SheetRecord["status"]): void {
     const row = this.sheets.get(sheetId);

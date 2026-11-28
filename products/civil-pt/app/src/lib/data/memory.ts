@@ -387,3 +387,8 @@ export class MemoryDataStore implements DataStore {
     this.registeredSheets.delete(sheetId);
   }
 }
+
+/** Is this the memory store? By shape, not `instanceof` (see `isConsoleEmailSender`). */
+export function isMemoryDataStore(store: DataStore): store is MemoryDataStore {
+  return store.name === "memory" && "directory" in store;
+}
