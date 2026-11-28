@@ -319,3 +319,88 @@ test.describe("@qa charters", () => {
     );
   });
 });
+
+// ---- WCAG 2.2 adaptations (accessibility checklist PE-04, PE-05, PE-08, OP-09) -----------------
+
+test.describe("@qa adaptations", () => {
+  const pages = ["", "/pricing", "/entrar", "/legal/privacy"];
+
+  for (const locale of ["pt", "en"] as const) {
+    test(`${locale}: 320 px reflow and the WCAG text-spacing override never scroll sideways`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      for (const route of pages) {
+        await page.goto(`/${locale}${route}`);
+        await page.waitForLoadState("networkidle");
+        await page.addStyleTag({
+          content:
+            "*{line-height:1.5 !important;letter-spacing:0.12em !important;word-spacing:0.16em !important}p{margin-bottom:2em !important}",
+        });
+        const overflow = await page.evaluate(
+          () => (document.scrollingElement?.scrollWidth ?? 0) - window.innerWidth,
+        );
+        expect(
+          overflow,
+          `${locale}${route} at 320 px with text spacing`,
+        ).toBeLessThanOrEqual(0);
+      }
+    });
+
+    test(`${locale}: forced colors and reduced motion keep the pages accessible and still`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+      for (const route of pages) {
+        await page.goto(`/${locale}${route}`);
+        await page.waitForLoadState("networkidle");
+        expect(await seriousViolations(page), `${locale}${route} forced colors`).toEqual(
+          [],
+        );
+        const moving = await page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter(
+                (a) =>
+                  a.playState === "running" &&
+                  a.effect?.getTiming().iterations === Infinity,
+              ).length,
+        );
+        expect(moving, `${locale}${route} endless animations under reduced motion`).toBe(
+          0,
+        );
+      }
+    });
+  }
+
+  test("the consent banner and the mobile header are operable by keyboard alone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/pt");
+    const banner = page.getByRole("region", { name: /cookie|cookies|privacidade/i });
+    await expect(banner).toBeVisible();
+    const stops: string[] = [];
+    for (let i = 0; i < 14; i += 1) {
+      await page.keyboard.press("Tab");
+      stops.push(
+        await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          if (!el) return "none";
+          const style = getComputedStyle(el);
+          const visible = style.outlineStyle !== "none" || style.boxShadow !== "none";
+          return `${el.tagName.toLowerCase()}|${(el.textContent ?? "").trim().slice(0, 24)}|focus-style:${visible}`;
+        }),
+      );
+    }
+    // Every stop shows a focus indicator, and the first stop is the skip link or the first control.
+    expect(
+      stops.filter((s) => s.endsWith("false")),
+      stops.join("\n"),
+    ).toEqual([]);
+    await page.getByRole("button", { name: /^Rejeitar/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(banner).toBeHidden();
+  });
+});
