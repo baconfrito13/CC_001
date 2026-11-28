@@ -172,7 +172,7 @@ test.describe("@qa charters", () => {
       `<img src=x onerror=window.__xss=1>`,
       `"><script>window.__xss=1</script>`,
       "' OR 1=1--",
-      "${7*7}{{7*7}}",
+      ["$", "{7*7}{{7*7}}"].join(""),
       "A".repeat(5000),
       "\u0000null\u0000byte",
     ];
@@ -256,17 +256,19 @@ test.describe("@qa charters", () => {
       page.url().replace(/\/app\/projetos\/(.+)$/, "/api/projects/$1/sheets"),
     );
     const { sheets: list } = (await sheets.json()) as { sheets: { id: string }[] };
+    const sheetId = list[0]?.id ?? "";
+    expect(sheetId).not.toBe("");
     const headers = {
       "content-type": "application/json",
       origin: "http://localhost:3100",
     };
-    await page.request.put(`/api/sheets/${list[0].id}/scale`, {
+    await page.request.put(`/api/sheets/${sheetId}/scale`, {
       headers,
       data: { ratio: 100 },
     });
     const results = await Promise.all(
       Array.from({ length: 4 }, () =>
-        page.request.post(`/api/sheets/${list[0].id}/process`, { headers }),
+        page.request.post(`/api/sheets/${sheetId}/process`, { headers }),
       ),
     );
     for (const result of results) expect([200, 202, 409, 429]).toContain(result.status());
@@ -277,7 +279,7 @@ test.describe("@qa charters", () => {
             `/api/projects/${page.url().split("/").pop()}/sheets`,
           );
           return ((await state.json()) as { sheets: { status: string }[] }).sheets[0]
-            .status;
+            ?.status;
         },
         { timeout: 30_000 },
       )
