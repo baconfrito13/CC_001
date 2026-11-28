@@ -102,7 +102,18 @@ describe(".env.example", () => {
   });
 });
 
+const stripePrices = {
+  STRIPE_PRICE_PASS_20: "price_pass20",
+  STRIPE_PRICE_PASS_60: "price_pass60",
+  STRIPE_PRICE_PASS_150: "price_pass150",
+  STRIPE_PRICE_SUB_INDEPENDENTE: "price_indep",
+  STRIPE_PRICE_SUB_EMPRESA: "price_empresa",
+  STRIPE_PRICE_SUB_EMPRESA_FUNDADOR: "price_empresa_f",
+  STRIPE_PRICE_SUB_GABINETE: "price_gab",
+} as const;
+
 const prod = {
+  ...stripePrices,
   NODE_ENV: "production",
   DATA_ADAPTER: "supabase",
   STORAGE_ADAPTER: "supabase",
@@ -186,6 +197,37 @@ describe("adapters and limits (S-01)", () => {
     expect(message({ PAYMENTS_ADAPTER: "stripe" })).toContain("STRIPE_SECRET_KEY");
   });
 
+  it("US-08/US-12: the Stripe adapter needs the webhook secret and every price id", () => {
+    const problems = message({
+      PAYMENTS_ADAPTER: "stripe",
+      STRIPE_SECRET_KEY: "sk_test_x",
+    });
+    expect(problems).toContain("STRIPE_WEBHOOK_SECRET");
+    for (const name of Object.keys(stripePrices)) expect(problems).toContain(name);
+    expect(
+      message({
+        ...stripePrices,
+        PAYMENTS_ADAPTER: "stripe",
+        STRIPE_SECRET_KEY: "sk_test_x",
+        STRIPE_WEBHOOK_SECRET: "whsec_x",
+      }),
+    ).toBe("");
+  });
+
+  it("US-08: a Stripe price id must look like one, and the tax regime defaults to exempt", () => {
+    expect(message({ STRIPE_PRICE_PASS_20: "prod_123" })).toContain(
+      "STRIPE_PRICE_PASS_20",
+    );
+    const env = parseEnv({});
+    expect(env.TAX_MODE).toBe("exempt");
+    expect(env.SHOW_VAT_SUFFIX).toBe(false);
+    expect(parseEnv({ TAX_MODE: "stripe_tax", SHOW_VAT_SUFFIX: "true" })).toMatchObject({
+      TAX_MODE: "stripe_tax",
+      SHOW_VAT_SUFFIX: true,
+    });
+    expect(message({ TAX_MODE: "reverse" })).toContain("TAX_MODE");
+  });
+
   it("accepts the starter's RESEND_FROM as the sender of the email adapter", () => {
     expect(
       message({
@@ -199,6 +241,7 @@ describe("adapters and limits (S-01)", () => {
 
 describe("payments live requires live keys (SR-08)", () => {
   const stripe = {
+    ...stripePrices,
     PAYMENTS_ADAPTER: "stripe",
     STRIPE_SECRET_KEY: "sk_test_x",
     STRIPE_WEBHOOK_SECRET: "whsec_x",

@@ -29,43 +29,23 @@ const nonEmpty = z.string().trim().min(1);
 // Schema
 // ---------------------------------------------------------------------------------------
 
-const planSchema = z
-  .object({
-    id: z
-      .string()
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "use kebab-case, e.g. 'pro-yearly'"),
-    name: localized(nonEmpty),
-    description: localized(nonEmpty).optional(),
-    /** Price in major currency units (12 = 12.00). Use 0 for a free plan. */
-    price: z.number().min(0),
-    currency: z.string().regex(/^[A-Z]{3}$/, "use an ISO 4217 code, e.g. 'EUR'"),
-    interval: z.enum(["month", "year", "one_time"]),
-    features: localized(z.array(nonEmpty).min(1)),
-    highlighted: z.boolean().default(false),
-    /**
-     * No-code checkout: a Merchant-of-Record link (Lemon Squeezy, Paddle, Polar, ...) or a
-     * Stripe Payment Link. The pricing button opens it directly.
-     */
-    checkoutUrl: z.url().optional(),
-    /** Stripe Price id. The pricing button calls POST /api/checkout (needs STRIPE_SECRET_KEY). */
-    stripePriceId: z
-      .string()
-      .regex(/^price_[A-Za-z0-9_]+$/, "expected a Stripe Price id starting with 'price_'")
-      .optional(),
-  })
-  .refine((plan) => !(plan.checkoutUrl && plan.stripePriceId), {
-    message: "set either checkoutUrl or stripePriceId, not both",
-    path: ["checkoutUrl"],
-  });
+const planSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "use kebab-case, e.g. 'pro-yearly'"),
+  name: localized(nonEmpty),
+  description: localized(nonEmpty).optional(),
+  /** Price in major currency units (12 = 12.00). Use 0 for a free plan. */
+  price: z.number().min(0),
+  currency: z.string().regex(/^[A-Z]{3}$/, "use an ISO 4217 code, e.g. 'EUR'"),
+  interval: z.enum(["month", "year", "one_time"]),
+  features: localized(z.array(nonEmpty).min(1)),
+  highlighted: z.boolean().default(false),
+  /** Sheets a purchase of this plan puts in the balance (a Pass once, a subscription per month). */
+  sheets: z.number().int().positive(),
+});
 
 const paymentsSchema = z.object({
-  /**
-   * Stripe Managed Payments (Stripe as Merchant of Record). When true, POST /api/checkout
-   * creates Checkout Sessions with `managed_payments: { enabled: true }`. Your Stripe account
-   * must be eligible and have Managed Payments switched on in the Dashboard. Payment Links
-   * used through `checkoutUrl` are configured in the Dashboard instead.
-   */
-  stripeManagedPayments: z.boolean().default(false),
+  /** "+ IVA" next to every price (SHOW_VAT_SUFFIX; true once the founder charges VAT). */
+  showVatSuffix: z.boolean().default(false),
 });
 
 const analyticsSchema = z
@@ -146,14 +126,21 @@ export const siteConfigSchema = z
         facebook: z.url(),
       })
       .partial(),
-    pricing: z.object({
-      plans: z
-        .array(planSchema)
-        .min(1)
-        .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, {
-          message: "plan ids must be unique",
-        }),
-    }),
+    pricing: z
+      .object({
+        plans: z
+          .array(planSchema)
+          .min(1)
+          .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, {
+            message: "plan ids must be unique",
+          }),
+        /** Launch price of one monthly plan for the first subscribers (US-08 criteria 1 and 2). */
+        founder: z.object({ planId: z.string().min(1), price: z.number().positive() }),
+      })
+      .refine((pricing) => pricing.plans.some((p) => p.id === pricing.founder.planId), {
+        message: "founder.planId must be the id of a plan",
+        path: ["founder", "planId"],
+      }),
     payments: paymentsSchema,
     analytics: analyticsSchema,
     features: z.object({
@@ -227,9 +214,10 @@ export const rawConfig = {
     sellsToConsumers: false,
   },
   social: {},
-  // Prices are EUR without VAT, from docs/02-business.md section 5. Stripe price ids are added by
-  // the billing slice (S-09); until then every plan button leads to the demo request.
+  // Prices are EUR without VAT, from docs/02-business.md section 5. The Stripe price ids are
+  // environment variables (STRIPE_PRICE_*), never part of this file.
   pricing: {
+    founder: { planId: "empresa", price: 79 },
     plans: [
       {
         id: "pass-20",
@@ -254,6 +242,7 @@ export const rawConfig = {
           ],
         },
         highlighted: false,
+        sheets: 20,
       },
       {
         id: "pass-60",
@@ -278,6 +267,7 @@ export const rawConfig = {
           ],
         },
         highlighted: true,
+        sheets: 60,
       },
       {
         id: "pass-150",
@@ -302,6 +292,7 @@ export const rawConfig = {
           ],
         },
         highlighted: false,
+        sheets: 150,
       },
       {
         id: "independente",
@@ -326,6 +317,7 @@ export const rawConfig = {
           ],
         },
         highlighted: false,
+        sheets: 15,
       },
       {
         id: "empresa",
@@ -350,6 +342,7 @@ export const rawConfig = {
           ],
         },
         highlighted: false,
+        sheets: 50,
       },
       {
         id: "gabinete",
@@ -374,11 +367,12 @@ export const rawConfig = {
           ],
         },
         highlighted: false,
+        sheets: 120,
       },
     ],
   },
   payments: {
-    stripeManagedPayments: false,
+    showVatSuffix: env.SHOW_VAT_SUFFIX,
   },
   analytics: {
     // Prefer environment variables so each deployment can differ (see .env.example).

@@ -101,23 +101,22 @@ describe("site config schema", () => {
     expect(() => parseSiteConfig(badId)).toThrow(/kebab-case/);
   });
 
-  it("accepts either checkoutUrl or stripePriceId on a plan, never both", () => {
-    const link = draft();
-    link.pricing.plans[1].checkoutUrl = "https://pay.example.com/buy/abc";
-    expect(() => parseSiteConfig(link)).not.toThrow();
+  it("US-08/US-12: every plan states how many sheets it gives, and the founder plan exists", () => {
+    expect(config.pricing.plans.map((plan) => [plan.id, plan.sheets])).toEqual([
+      ["pass-20", 20],
+      ["pass-60", 60],
+      ["pass-150", 150],
+      ["independente", 15],
+      ["empresa", 50],
+      ["gabinete", 120],
+    ]);
+    const noSheets = draft();
+    delete noSheets.pricing.plans[0].sheets;
+    expect(() => parseSiteConfig(noSheets)).toThrow(/sheets/);
 
-    const stripe = draft();
-    stripe.pricing.plans[1].stripePriceId = "price_1Abc123";
-    expect(() => parseSiteConfig(stripe)).not.toThrow();
-
-    const both = draft();
-    both.pricing.plans[1].checkoutUrl = "https://pay.example.com/buy/abc";
-    both.pricing.plans[1].stripePriceId = "price_1Abc123";
-    expect(() => parseSiteConfig(both)).toThrow(/either checkoutUrl or stripePriceId/);
-
-    const badPrice = draft();
-    badPrice.pricing.plans[1].stripePriceId = "prod_123";
-    expect(() => parseSiteConfig(badPrice)).toThrow(/price_/);
+    const unknownFounder = draft();
+    unknownFounder.pricing.founder.planId = "nope";
+    expect(() => parseSiteConfig(unknownFounder)).toThrow(/founder\.planId/);
   });
 
   it("validates the analytics provider requirements", () => {
@@ -145,15 +144,15 @@ describe("site config schema", () => {
     });
   });
 
-  it("keeps Stripe Managed Payments off unless enabled", () => {
-    expect(config.payments.stripeManagedPayments).toBe(false);
+  it("shows no VAT suffix unless the founder charges VAT", () => {
+    expect(config.payments.showVatSuffix).toBe(false);
     const input = draft();
     delete input.payments;
     expect(() => parseSiteConfig(input)).toThrow(/payments/);
     input.payments = {};
-    expect(parseSiteConfig(input).payments.stripeManagedPayments).toBe(false);
-    input.payments = { stripeManagedPayments: true };
-    expect(parseSiteConfig(input).payments.stripeManagedPayments).toBe(true);
+    expect(parseSiteConfig(input).payments.showVatSuffix).toBe(false);
+    input.payments = { showVatSuffix: true };
+    expect(parseSiteConfig(input).payments.showVatSuffix).toBe(true);
   });
 
   it("defaults feature flags", () => {

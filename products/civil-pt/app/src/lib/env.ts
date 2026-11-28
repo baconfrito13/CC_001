@@ -27,6 +27,10 @@ const adapter = <const T extends readonly [string, ...string[]]>(
   fallback: T[number],
 ) => z.preprocess(emptyToUndefined, z.enum(values).default(fallback));
 
+const stripePriceId = z
+  .string()
+  .regex(/^price_[A-Za-z0-9_]+$/, "expected a Stripe Price id starting with 'price_'");
+
 const flag = (fallback: boolean) =>
   z.preprocess(emptyToUndefined, booleanString.default(fallback));
 
@@ -68,6 +72,21 @@ export const envSchema = z.object({
   // Payments (server only)
   STRIPE_SECRET_KEY: optional(z.string().min(1)),
   STRIPE_WEBHOOK_SECRET: optional(z.string().min(1)),
+  // Stripe Price ids, one per offer (US-08, US-12). Prices are new objects, never edited: a price
+  // change is a new id here. Required when PAYMENTS_ADAPTER=stripe; the mock adapter needs none.
+  STRIPE_PRICE_PASS_20: optional(stripePriceId),
+  STRIPE_PRICE_PASS_60: optional(stripePriceId),
+  STRIPE_PRICE_PASS_150: optional(stripePriceId),
+  STRIPE_PRICE_SUB_INDEPENDENTE: optional(stripePriceId),
+  STRIPE_PRICE_SUB_EMPRESA: optional(stripePriceId),
+  STRIPE_PRICE_SUB_EMPRESA_FUNDADOR: optional(stripePriceId),
+  STRIPE_PRICE_SUB_GABINETE: optional(stripePriceId),
+  /**
+   * Tax regime, decided by founder task B: `exempt` (F1, no VAT charged) or `stripe_tax` (F2,
+   * Stripe Tax computes VAT and collects the VAT number). `SHOW_VAT_SUFFIX` adds "+ IVA" to prices.
+   */
+  TAX_MODE: adapter(["exempt", "stripe_tax"], "exempt"),
+  SHOW_VAT_SUFFIX: flag(false),
 
   // Adapters. The defaults are the test-mode choices: the app runs with no account at all.
   // Production refuses them (see `productionProblems`).
@@ -161,6 +180,14 @@ function configProblems(env: Env): string[] {
   ]);
   need(env.PAYMENTS_ADAPTER === "stripe", "PAYMENTS_ADAPTER=stripe", [
     ["STRIPE_SECRET_KEY", env.STRIPE_SECRET_KEY],
+    ["STRIPE_WEBHOOK_SECRET", env.STRIPE_WEBHOOK_SECRET],
+    ["STRIPE_PRICE_PASS_20", env.STRIPE_PRICE_PASS_20],
+    ["STRIPE_PRICE_PASS_60", env.STRIPE_PRICE_PASS_60],
+    ["STRIPE_PRICE_PASS_150", env.STRIPE_PRICE_PASS_150],
+    ["STRIPE_PRICE_SUB_INDEPENDENTE", env.STRIPE_PRICE_SUB_INDEPENDENTE],
+    ["STRIPE_PRICE_SUB_EMPRESA", env.STRIPE_PRICE_SUB_EMPRESA],
+    ["STRIPE_PRICE_SUB_EMPRESA_FUNDADOR", env.STRIPE_PRICE_SUB_EMPRESA_FUNDADOR],
+    ["STRIPE_PRICE_SUB_GABINETE", env.STRIPE_PRICE_SUB_GABINETE],
   ]);
 
   // The mock sign-in keeps its accounts in the memory store: with a database behind it, the
