@@ -560,7 +560,12 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           { p_refs: [...i.refs], p_won: i.won, p_now: iso(i.now) },
           disputeSchema,
         ),
-      overview: (i) => run("billing_overview", { p_user: i.userId }, overviewSchema),
+      overview: (i) =>
+        run(
+          "billing_overview",
+          { p_user: i.userId, p_limit: i.limit ?? 20 },
+          overviewSchema,
+        ),
     },
     account: {
       createSampleProject: (i) =>

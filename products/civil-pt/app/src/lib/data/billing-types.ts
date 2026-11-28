@@ -174,7 +174,8 @@ export interface Billing {
     won: boolean;
     now: Date;
   }): Promise<DisputeResult>;
-  overview(input: { userId: string }): Promise<BillingOverview>;
+  /** The account's subscription and its newest `limit` purchases (20 by default). */
+  overview(input: { userId: string; limit?: number }): Promise<BillingOverview>;
 }
 
 // ---------------------------------------------------------------------------------------

@@ -379,12 +379,12 @@ export class MemoryBilling implements Billing {
     return { found: true, userId: row.userId, status: row.status };
   }
 
-  async overview(input: { userId: string }): Promise<BillingOverview> {
+  async overview(input: { userId: string; limit?: number }): Promise<BillingOverview> {
     const subscription = this.subscriptions.get(input.userId);
     const purchases = [...this.purchases.values()]
       .filter((row) => row.userId === input.userId)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq)
-      .slice(0, OVERVIEW_PURCHASES)
+      .slice(0, Math.max(input.limit ?? OVERVIEW_PURCHASES, 0))
       .map(
         (row): PurchaseRecord => ({
           id: row.id,

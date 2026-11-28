@@ -1,3 +1,4 @@
+import { defineAccountContract } from "./account.contract";
 import { defineBillingContract } from "./billing.contract";
 import { createSqlHarness } from "./harness";
 import { defineStoreContract } from "./ledger.contract";
@@ -12,3 +13,4 @@ defineProcessingContract("sql (supabase migration on PGlite)", () => createSqlHa
 defineReviewContract("sql (supabase migration on PGlite)", () => createSqlHarness());
 defineMapContract("sql (supabase migration on PGlite)", () => createSqlHarness());
 defineBillingContract("sql (supabase migration on PGlite)", () => createSqlHarness());
+defineAccountContract("sql (supabase migration on PGlite)", () => createSqlHarness());

@@ -144,6 +144,34 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------------------
+-- The purchases an account can read: the account page shows the latest 20, the export (US-15.1)
+-- all of them
+-- ---------------------------------------------------------------------------------------
+
+drop function public.billing_overview(uuid);
+create function public.billing_overview(p_user uuid, p_limit integer default 20) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+    'subscription', (
+      select public.subscription_json(s) from public.subscriptions s where s.user_id = p_user
+    ),
+    'purchases', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', q.id, 'kind', q.kind, 'pass_size', q.pass_size, 'sheets', q.sheets,
+        'amount_minor', q.amount_minor, 'tax_minor', q.tax_minor, 'currency', q.currency,
+        'status', q.status, 'refunded_minor', q.refunded_minor, 'created_at', q.created_at
+      ) order by q.created_at desc, q.id desc)
+      from (
+        select * from public.purchases p where p.user_id = p_user
+        order by p.created_at desc, p.id desc limit greatest(p_limit, 0)
+      ) q
+    ), '[]'::jsonb),
+    'has_customer', exists (select 1 from public.billing_customers c where c.user_id = p_user)
+  )
+$$;
+
+-- ---------------------------------------------------------------------------------------
 -- Function privileges: service_role only
 -- ---------------------------------------------------------------------------------------
 
@@ -154,5 +182,6 @@ grant execute on function
     integer, integer, numeric, jsonb, timestamptz
   ),
   public.delete_account(uuid, text, timestamptz),
-  public.customer_deleted(text)
+  public.customer_deleted(text),
+  public.billing_overview(uuid, integer)
   to service_role;
