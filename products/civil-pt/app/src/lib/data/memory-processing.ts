@@ -5,6 +5,7 @@ import type {
   FinishInput,
   FinishResult,
   ProcessingQueue,
+  ProcessingStats,
   QueueDepth,
   ReleaseReason,
   SubmitSheetResult,
@@ -165,5 +166,22 @@ export class MemoryProcessing implements ProcessingQueue {
       else if (row.status === "processing") processing += 1;
     }
     return { queued, processing };
+  }
+
+  async stats(input: { since: Date }): Promise<ProcessingStats> {
+    let finished = 0;
+    let failed = 0;
+    let oldestQueuedAt: Date | null = null;
+    for (const row of this.workspace.sheetRows()) {
+      if (row.status === "queued" && row.queuedAt) {
+        if (!oldestQueuedAt || row.queuedAt < oldestQueuedAt)
+          oldestQueuedAt = row.queuedAt;
+      }
+      const started = row.processingStartedAt;
+      if (!started || started < input.since) continue;
+      if (row.status === "ready" || row.status === "failed") finished += 1;
+      if (row.status === "failed") failed += 1;
+    }
+    return { finished, failed, oldestQueuedAt };
   }
 }

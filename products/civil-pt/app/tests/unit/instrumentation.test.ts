@@ -119,7 +119,6 @@ describe("error reporting at boot and per request (NFR operation)", () => {
         routeType: "render",
         renderSource: "react-server-components",
         revalidateReason: undefined,
-        renderType: "dynamic",
       },
     );
     expect(calls).not.toHaveBeenCalled();
@@ -154,7 +153,6 @@ describe("error reporting at boot and per request (NFR operation)", () => {
         routeType: "render",
         renderSource: "react-server-components",
         revalidateReason: undefined,
-        renderType: "dynamic",
       },
     );
     expect(sent).toHaveLength(1);

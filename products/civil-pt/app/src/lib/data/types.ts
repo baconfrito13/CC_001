@@ -145,6 +145,16 @@ export interface SecurityStore {
     lockSeconds?: number;
   }): Promise<AttemptFailure>;
   attemptReset(input: { emailHash: string }): Promise<void>;
+  /**
+   * Forget the counters nobody can still need (docs/04-architecture.md section 13): rate-limit
+   * windows more than 25 hours old, wrong-code counts untouched for 24 hours and not locked.
+   */
+  purgeCounters(input: { now: Date }): Promise<PurgedCounters>;
+}
+
+export interface PurgedCounters {
+  rateLimits: number;
+  attempts: number;
 }
 
 export const ATTEMPT_MAX_FAILURES = 5;
@@ -394,6 +404,17 @@ export interface QueueDepth {
 }
 
 /**
+ * What the operator watches (docs/04-architecture.md section 12): how many sheets finished since
+ * `since` (processed or failed: a refusal is not a failure) and how many of those failed, and
+ * since when the oldest sheet has been waiting in the queue.
+ */
+export interface ProcessingStats {
+  finished: number;
+  failed: number;
+  oldestQueuedAt: Date | null;
+}
+
+/**
  * The processing queue. Every method changes the sheet and the ledger together, atomically
  * (one SQL transaction; one synchronous step in memory), so a crash cannot leave a sheet
  * charged but not queued, or finished but still reserved.
@@ -412,6 +433,8 @@ export interface ProcessingQueue {
   /** Fail the sheets processing since before `before` and release them. Returns how many. */
   sweepStuck(input: { before: Date; limit: number; now: Date }): Promise<number>;
   depth(): Promise<QueueDepth>;
+  /** The sheets that started processing at or after `since`, and the oldest one still waiting. */
+  stats(input: { since: Date }): Promise<ProcessingStats>;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1068,6 +1091,29 @@ export const finishSheetSchema = z.union([
 ]);
 
 export const sweptSchema = z.object({ swept: z.number().int().nonnegative() });
+
+export const processingStatsSchema = z
+  .object({
+    finished: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    oldest_queued_at: timestamp.nullable(),
+  })
+  .transform(
+    (r): ProcessingStats => ({
+      finished: r.finished,
+      failed: r.failed,
+      oldestQueuedAt: r.oldest_queued_at,
+    }),
+  );
+
+export const purgedCountersSchema = z
+  .object({
+    rate_limits: z.number().int().nonnegative(),
+    attempts: z.number().int().nonnegative(),
+  })
+  .transform(
+    (r): PurgedCounters => ({ rateLimits: r.rate_limits, attempts: r.attempts }),
+  );
 
 export const queueDepthSchema = z.object({
   queued: z.number().int().nonnegative(),

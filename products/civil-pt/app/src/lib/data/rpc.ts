@@ -28,9 +28,11 @@ import {
   openSampleSchema,
   overviewSchema,
   paymentFailedSchema,
+  processingStatsSchema,
   projectListSchema,
   projectMapSchema,
   projectSchema,
+  purgedCountersSchema,
   queueDepthSchema,
   quotaStateSchema,
   rateLimitSchema,
@@ -311,6 +313,8 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
         return result.swept;
       },
       depth: () => run("queue_depth", {}, queueDepthSchema),
+      stats: (i) =>
+        run("processing_stats", { p_since: iso(i.since) }, processingStatsSchema),
     },
     review: {
       setGroupState: (i) =>
@@ -443,6 +447,8 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
       async attemptReset(i) {
         await call("auth_attempt_reset", { p_email_hash: i.emailHash });
       },
+      purgeCounters: (i) =>
+        run("purge_counters", { p_now: iso(i.now) }, purgedCountersSchema),
     },
     billing: {
       claimEvent: (i) =>

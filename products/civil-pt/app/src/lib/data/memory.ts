@@ -19,6 +19,7 @@ import {
   type Ledger,
   type LotOrigin,
   type PaidLotOrigin,
+  type PurgedCounters,
   type QuotaState,
   type RateLimitResult,
   type ReleaseReason,
@@ -63,6 +64,8 @@ interface Reservation {
 interface AttemptRow {
   failed: number;
   lockedUntil: Date | null;
+  /** `auth_attempts.updated_at`: when the count last changed. */
+  updatedAt: Date;
 }
 
 export class MemoryLedger implements Ledger {
@@ -396,7 +399,11 @@ class MemorySecurity implements SecurityStore {
   }): Promise<AttemptFailure> {
     const max = input.maxFailures ?? ATTEMPT_MAX_FAILURES;
     const lockSeconds = input.lockSeconds ?? ATTEMPT_LOCK_SECONDS;
-    const row = this.attempts.get(input.emailHash) ?? { failed: 0, lockedUntil: null };
+    const row = this.attempts.get(input.emailHash) ?? {
+      failed: 0,
+      lockedUntil: null,
+      updatedAt: input.now,
+    };
     if (row.lockedUntil && row.lockedUntil > input.now) {
       return {
         locked: true,
@@ -408,7 +415,7 @@ class MemorySecurity implements SecurityStore {
     const failed = row.lockedUntil ? 1 : row.failed + 1;
     const lockedUntil =
       failed >= max ? new Date(input.now.getTime() + lockSeconds * 1000) : null;
-    this.attempts.set(input.emailHash, { failed, lockedUntil });
+    this.attempts.set(input.emailHash, { failed, lockedUntil, updatedAt: input.now });
     return {
       locked: lockedUntil !== null,
       justLocked: lockedUntil !== null,
@@ -419,6 +426,28 @@ class MemorySecurity implements SecurityStore {
 
   async attemptReset(input: { emailHash: string }): Promise<void> {
     this.attempts.delete(input.emailHash);
+  }
+
+  async purgeCounters(input: { now: Date }): Promise<PurgedCounters> {
+    const windowCutoff = input.now.getTime() - 25 * 3_600_000;
+    const attemptCutoff = input.now.getTime() - 24 * 3_600_000;
+    let rateLimits = 0;
+    for (const id of [...this.windows.keys()]) {
+      const start = Number(id.slice(id.indexOf("\u0000") + 1));
+      if (start < windowCutoff) {
+        this.windows.delete(id);
+        rateLimits += 1;
+      }
+    }
+    let attempts = 0;
+    for (const [hash, row] of [...this.attempts]) {
+      const locked = row.lockedUntil !== null && row.lockedUntil >= input.now;
+      if (!locked && row.updatedAt.getTime() < attemptCutoff) {
+        this.attempts.delete(hash);
+        attempts += 1;
+      }
+    }
+    return { rateLimits, attempts };
   }
 }
 
