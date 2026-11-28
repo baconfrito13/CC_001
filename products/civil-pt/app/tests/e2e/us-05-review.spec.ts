@@ -849,6 +849,48 @@ test.describe("US-05: the page, around the review", () => {
     expect((await highlightPixels(page)).count).toBe(0);
   });
 
+  test("T-12: the customer's file name is shown as text, never as HTML", async ({
+    page,
+  }) => {
+    // A name that would run a handler if the page ever wrote it as markup.
+    const hostile = "<img src=x onerror=window.__t12=1>.pdf";
+    const made = await processedSheets(page, plan(1), { fileName: hostile });
+    await page.goto(made.reviewUrl(0));
+    await expect(page.getByTestId("group-row").first()).toBeVisible();
+    await expect(viewer(page)).toHaveAttribute("data-status", "ready", {
+      timeout: 30_000,
+    });
+    // The file line under the title is the name, letter for letter.
+    await expect(page.getByText(hostile, { exact: true }).first()).toBeVisible();
+    // No element was made out of it and nothing ran.
+    await expect(page.locator("img[src='x']")).toHaveCount(0);
+    expect(await page.evaluate(() => "__t12" in window)).toBe(false);
+    // The text of the PDF is a picture on the canvas: there is no text layer of HTML to inject into.
+    await expect(page.locator(".textLayer, [data-text-layer]")).toHaveCount(0);
+  });
+
+  test("SR-13: the sheet is drawn and highlighted under the CSP without a single violation", async ({
+    page,
+  }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      const text = message.text();
+      if (/content security policy|refused to/i.test(text)) refused.push(text);
+    });
+    page.on("pageerror", (error) => refused.push(`pageerror: ${error.message}`));
+    await openReview(page, plan(1));
+    await expect(viewer(page)).toHaveAttribute("data-status", "ready", {
+      timeout: 30_000,
+    });
+    await showButton(page, 1).click();
+    await expect(page.getByTestId("highlight-announcement")).toContainText(rowName(1));
+    expect((await highlightPixels(page)).count).toBeGreaterThan(50);
+    // The page really sends a policy (the test would prove nothing without one).
+    const response = await page.request.get(page.url());
+    expect(response.headers()["content-security-policy"]).toContain("worker-src");
+    expect(refused).toEqual([]);
+  });
+
   test("the page speaks English and is accessible there too", async ({ page }) => {
     const made = await processedSheets(page, plan(1), { locale: "en" });
     await page.goto(made.reviewUrl(0, "en"));

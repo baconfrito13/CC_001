@@ -288,6 +288,8 @@ export async function processedSheets(
     locale?: "pt" | "en";
     email?: string;
     projectName?: string;
+    /** The name of the uploaded file (default `planta.pdf`). */
+    fileName?: string;
     /** false: upload only, leave the sheets as they are (default: scale them and process them). */
     process?: boolean;
   } = {},
@@ -298,7 +300,7 @@ export async function processedSheets(
   await signInViaApi(page, email, locale);
   const project = await createProject(page, options.projectName ?? "Moradia T3", locale);
   await page.goto(project.url);
-  await chooseFile(page, fileOf("planta.pdf", bytes), locale);
+  await chooseFile(page, fileOf(options.fileName ?? "planta.pdf", bytes), locale);
   await expect(page.getByTestId("sheet-card")).toHaveCount(pages, { timeout: 30_000 });
   const headers = { "content-type": "application/json", origin: sameOrigin(page) };
   const listed = await sheetStates(page, project.id);

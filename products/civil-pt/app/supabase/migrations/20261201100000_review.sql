@@ -353,7 +353,7 @@ begin
     return jsonb_build_object(
       'ok', false,
       'reason', case v_released ->> 'reason'
-        when 'return_limit' then 'return_limit'
+        when 'return_limit' then 'not_charged'
         else 'not_charged'
       end
     );
