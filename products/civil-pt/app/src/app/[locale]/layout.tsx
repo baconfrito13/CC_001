@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Analytics } from "@/components/Analytics";
+import { ChromeSwitch } from "@/components/app-shell/ChromeSwitch";
 import { ConsentProvider, CookieBanner } from "@/components/CookieConsent";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -78,7 +79,7 @@ export default async function RootLayout({
           {dict.a11y.skipToContent}
         </a>
         <ConsentProvider>
-          <Header locale={locale} dict={dict} />
+          <ChromeSwitch header={<Header locale={locale} dict={dict} />} />
           <main id="main" tabIndex={-1} className="flex-1 outline-none">
             {children}
           </main>
