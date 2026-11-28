@@ -6,7 +6,7 @@
   "idea": "criar um produto como o deste site mas adaptado ao mercado português: https://civils.ai/",
   "type": "ai-app",
   "status": "active",
-  "phase": "build",
+  "phase": "qa",
   "depth": "standard",
   "depth_locked": false,
   "phases": {
@@ -49,9 +49,12 @@
       "summary": "Arquitetura do civil-pt (Rastoplan) escrita e validada com 'factory.py validate civil-pt'. Escolhi a receita 'web-saas', apesar de 'product."
     },
     "build": {
-      "status": "in_progress",
+      "status": "done",
       "started": "2026-11-28",
-      "started_at": "2026-11-28T14:43:55Z"
+      "started_at": "2026-11-28T14:43:55Z",
+      "completed": "2026-11-28",
+      "completed_at": "2026-11-28T21:21:13Z",
+      "summary": "4/4 fatias; checks verdes"
     },
     "qa": {
       "status": "pending"
@@ -112,10 +115,11 @@
     "20261126T163713Z:checkpoint:research",
     "20261127T134901Z:checkpoint:strategy",
     "20261128T135602Z:checkpoint:brand+architecture",
-    "20261128T180432Z:checkpoint:legal+gtm"
+    "20261128T180432Z:checkpoint:legal+gtm",
+    "20261128T180432Z:checkpoint:build"
   ],
   "metrics": {
-    "turn_output_tokens_k": 2465,
+    "turn_output_tokens_k": 2560,
     "research_tracks": 4,
     "research_tracks_failed": 0,
     "critic_fatal": 0,
@@ -123,6 +127,9 @@
     "rebuttal": true,
     "g1_score": 2.45,
     "factory_rev": "06388cf",
-    "strategy_revised": true
+    "strategy_revised": true,
+    "build_slices": 4,
+    "build_slices_ok": 4,
+    "integration_green": true
   }
 }
