@@ -87,6 +87,10 @@ export class MemoryBilling implements Billing {
     return true;
   }
 
+  async handledEvents(input: { eventIds: readonly string[] }): Promise<string[]> {
+    return input.eventIds.filter((id) => this.events.has(id));
+  }
+
   async releaseEvent(input: { eventId: string }): Promise<void> {
     this.events.delete(input.eventId);
   }

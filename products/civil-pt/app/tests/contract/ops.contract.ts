@@ -49,9 +49,9 @@ export function defineOpsContract(label: string, create: () => Promise<Harness>)
       const raster = await oneSheet(user);
       const dominant = await oneSheet(user);
       await submit(user, raster.sheet.id, minutes(31));
-      await submit(user, dominant.sheet.id, minutes(31));
       await claimAndFinish(raster.sheet.id, "unsupported_raster", minutes(32));
-      await claimAndFinish(dominant.sheet.id, "low_diversity", minutes(33));
+      await submit(user, dominant.sheet.id, minutes(33));
+      await claimAndFinish(dominant.sheet.id, "low_diversity", minutes(34));
       const after = await queue().stats({ since });
       expect(after.finished).toBe(before.finished);
       expect(after.failed).toBe(before.failed);
@@ -90,6 +90,32 @@ export function defineOpsContract(label: string, create: () => Promise<Harness>)
       const fresh = await h().newUser();
       await queue().stats({ since: days(1) });
       expect(fresh).toBeTruthy();
+    });
+  });
+
+  inOwnHarness(title("handled events"), create, (w) => {
+    const { h } = w;
+
+    it("ops: says which Stripe events were handled, without claiming any", async () => {
+      const handled = `evt_${Math.random().toString(16).slice(2)}`;
+      const unknown = `evt_${Math.random().toString(16).slice(2)}`;
+      await h().store.billing.claimEvent({
+        eventId: handled,
+        type: "invoice.paid",
+        now: T0,
+      });
+      expect(
+        await h().store.billing.handledEvents({ eventIds: [handled, unknown] }),
+      ).toEqual([handled]);
+      // Asking claimed nothing: the unknown event is still free to be handled.
+      expect(
+        await h().store.billing.claimEvent({
+          eventId: unknown,
+          type: "invoice.paid",
+          now: T0,
+        }),
+      ).toBe(true);
+      expect(await h().store.billing.handledEvents({ eventIds: [] })).toEqual([]);
     });
   });
 

@@ -101,6 +101,8 @@ export type PurchaseRefs = readonly string[];
 export interface Billing {
   /** True the first time an event id is seen (and records it), false for a repeat (US-08.3). */
   claimEvent(input: { eventId: string; type: string; now: Date }): Promise<boolean>;
+  /** Which of these Stripe events were handled already (read only: nothing is claimed). */
+  handledEvents(input: { eventIds: readonly string[] }): Promise<string[]>;
   /** Forget an event whose handling failed, so Stripe's retry is processed. */
   releaseEvent(input: { eventId: string }): Promise<void>;
   /** The Stripe customer of an account; the first one stays, a customer is never two accounts. */
@@ -236,6 +238,10 @@ export const okSchema = z.object({ ok: z.literal(true) });
 export const customerLookupSchema = z
   .object({ user_id: id.nullable(), customer_id: id.nullable() })
   .transform((r) => ({ userId: r.user_id, customerId: r.customer_id }));
+
+export const handledEventsSchema = z
+  .object({ ids: z.array(z.string()) })
+  .transform((r) => r.ids);
 
 export const customerDeletedSchema = z
   .object({ deleted: z.boolean() })

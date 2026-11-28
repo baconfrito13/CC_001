@@ -24,6 +24,7 @@ import {
   finishSheetSchema,
   founderResultSchema,
   grantLotResultSchema,
+  handledEventsSchema,
   okSchema,
   openSampleSchema,
   overviewSchema,
@@ -457,6 +458,8 @@ export function createRpcDataStore(call: RpcCaller, name: DataStore["name"]): Da
           { p_event: i.eventId, p_type: i.type, p_now: iso(i.now) },
           claimEventSchema,
         ),
+      handledEvents: (i) =>
+        run("handled_events", { p_ids: [...i.eventIds] }, handledEventsSchema),
       async releaseEvent(i) {
         await run("release_event", { p_event: i.eventId }, okSchema);
       },

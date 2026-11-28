@@ -5,6 +5,7 @@
 --
 --   processing_stats  sheets processed or failed since a moment, and the oldest one waiting, for
 --                     the internal alert of docs/04-architecture.md section 12;
+--   handled_events    which Stripe events are in our books (the reconciliation script);
 --   purge_counters    forget the rate-limit and wrong-code counters nobody can still need
 --                     (section 13: rate_limits 1 h, auth_attempts and signup_ip_daily 24 h).
 
@@ -48,8 +49,19 @@ begin
 end
 $$;
 
+-- Which of these Stripe events were handled (`scripts/reconcile-stripe` compares Stripe's list
+-- with ours, and replays only what is missing). Read only: nothing is claimed.
+create function public.handled_events(p_ids jsonb) returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('ids', coalesce(jsonb_agg(e.id order by e.id), '[]'::jsonb))
+  from public.stripe_events e
+  where e.id in (select jsonb_array_elements_text(coalesce(p_ids, '[]'::jsonb)))
+$$;
+
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.processing_stats(timestamptz),
-  public.purge_counters(timestamptz)
+  public.purge_counters(timestamptz),
+  public.handled_events(jsonb)
   to service_role;
