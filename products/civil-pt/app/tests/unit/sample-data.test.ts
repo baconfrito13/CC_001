@@ -30,9 +30,16 @@ describe("the stored sample sheet (US-11)", () => {
     const built = await buildSample();
     const files = loadSampleFiles();
     expect(Buffer.from(files.pdf).equals(Buffer.from(sampleSheet()))).toBe(true);
-    // gzip output may differ between zlib builds: compare what it holds, not its bytes.
-    const stored = await gunzipPackage(files.geometry);
-    expect(Buffer.from(stored).equals(Buffer.from(built.geometry))).toBe(true);
+    // gzip output differs between zlib builds and the header carries a timing: compare what the
+    // package holds (geometry, styles, groups), not its bytes.
+    const untimed = (bytes: Uint8Array) => {
+      const decoded = decodeGeometryPackage(bytes);
+      return {
+        ...decoded,
+        sheet: { ...decoded.sheet, stats: { ...decoded.sheet.stats, durationMs: 0 } },
+      };
+    };
+    expect(untimed(await gunzipPackage(files.geometry))).toEqual(untimed(built.geometry));
     expect(SAMPLE_GROUPS).toEqual(built.groups);
     expect(SAMPLE_SHEET).toEqual({
       widthPt: Math.round(built.widthPt * 100) / 100,
