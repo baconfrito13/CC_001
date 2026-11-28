@@ -390,6 +390,22 @@ export function defineReviewContract(
         "exactly one answer activates",
       ).toHaveLength(1);
     });
+
+    it("US-05.3: the same sheet answered twice at the same time records one answer and refuses the other cleanly", async () => {
+      const user = await trialUser(5);
+      const { sheet } = await readySheet(user, 3);
+      // A double click, or two tabs: neither may end in an error, only in "already answered".
+      const results = await Promise.all([
+        answer(user, sheet.id, "yes"),
+        answer(user, sheet.id, "almost"),
+      ]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      const refused = results.filter((r) => !r.ok);
+      expect(refused).toHaveLength(1);
+      expect(refused[0]).toMatchObject({ ok: false, reason: "already_answered" });
+      const kept = await review().trustAnswer({ userId: user, sheetId: sheet.id });
+      expect(["yes", "almost"]).toContain(kept);
+    });
   });
 
   inOwnHarness(title("giving a sheet back"), create, (w) => {
