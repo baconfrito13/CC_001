@@ -60,6 +60,10 @@ export default defineConfig({
           // A sheet is processed after the response that queued it, as in production, so the
           // page can be seen going from "Em fila" to "A processar" to "Pronta" (US-04.5).
           PROCESSING_MODE: "after",
+          // Hostile PDFs (tests/e2e/qa-t04-hostile-pdf.spec.ts): short limits so the test of a bomb
+          // does not wait minutes. The sheets of the other tests take seconds, far below them.
+          PDF_INSPECT_SECONDS: "8",
+          PROCESSING_BUDGET_SECONDS: "30",
           // Only feeds the CSP connect-src check: the adapters stay `memory` (the default).
           NEXT_PUBLIC_SUPABASE_URL: "https://demo-project.supabase.co",
           // Behave like production for search engines (robots.txt, no noindex).

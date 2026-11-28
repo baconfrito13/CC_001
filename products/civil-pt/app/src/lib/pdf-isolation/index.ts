@@ -22,10 +22,10 @@ import type { PdfJob, PdfReply } from "./protocol";
  * customer's request down with it.
  *
  * So the file is read in a worker thread that lives for one job: the request thread keeps the
- * deadline (`terminate()` stops even a tight loop), and V8's heap limit of the worker turns an
- * allocation bomb into an error of that one thread instead of a dead server. A job that is
- * stopped is an ordinary failure: a PDF we cannot read (upload) or a sheet that failed and costs
- * nothing (processing).
+ * deadline (`terminate()` stops even a tight loop) and watches the memory of the process, and
+ * stops the job that has been running longest when it passes the ceiling. A job that is stopped
+ * is an ordinary failure: a PDF we cannot read (upload) or a sheet that failed and costs nothing
+ * (processing).
  */
 
 export interface PdfIsolationOptions {
@@ -35,8 +35,13 @@ export interface PdfIsolationOptions {
   inspectDeadlineMs: number;
   /** How long past the engine's own deadline a sheet may still run before its thread is stopped. */
   analyzeGraceMs: number;
-  /** V8 old-generation limit of a worker, in MB. */
-  heapMb: number;
+  /**
+   * Memory ceiling in MB. It is the V8 heap limit of a worker and, watched from outside every
+   * quarter of a second, the limit of the whole process while PDFs are being read: the heap limit
+   * alone does not stop a file that makes pdf.js allocate buffers outside the heap (measured:
+   * 120 MB per second of resident memory with the heap at 8 MB).
+   */
+  memoryMb: number;
   /** Workers alive at once in this process; the rest wait their turn. */
   maxWorkers: number;
   log: Logger;
@@ -111,6 +116,17 @@ function mapWorkerError(error: Error & { code?: string }): Error {
   return new Error(`pdf worker crashed: ${error.code ?? error.name}`);
 }
 
+const MB = 1024 * 1024;
+const WATCH_EVERY_MS = 250;
+/**
+ * A job is only stopped for memory if the process has also grown this much since it started: a
+ * server whose own memory (the data it holds, the other requests) is already over the ceiling must
+ * not fail every PDF it is asked to read.
+ */
+const MIN_GROWTH_MB = 256;
+/** After a job is stopped for memory, the memory takes a moment to come back: do not stop a second one at once. */
+const CALM_AFTER_STOP_MS = 1_500;
+
 export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
   if (options.mode === "inline") {
     return {
@@ -119,13 +135,42 @@ export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
     };
   }
 
+  /** The jobs of this instance that are running, oldest first: the first is the one to stop for memory. */
+  interface Running {
+    stop: () => void;
+    /** Resident memory of the process when the job started. */
+    rssAtStart: number;
+  }
+  const running = new Set<Running>();
+  let watchdog: ReturnType<typeof setInterval> | undefined;
+  let calmUntil = 0;
+
+  function watchMemory() {
+    watchdog ??= setInterval(() => {
+      if (running.size === 0) {
+        clearInterval(watchdog);
+        watchdog = undefined;
+        return;
+      }
+      if (Date.now() < calmUntil) return;
+      const rss = process.memoryUsage.rss();
+      if (rss <= options.memoryMb * MB) return;
+      // Sets keep insertion order: the first is the job that started first, the likeliest culprit.
+      const oldest = running.values().next().value;
+      if (!oldest || rss - oldest.rssAtStart < MIN_GROWTH_MB * MB) return;
+      calmUntil = Date.now() + CALM_AFTER_STOP_MS;
+      oldest.stop();
+    }, WATCH_EVERY_MS);
+    watchdog.unref();
+  }
+
   function run<T>(job: PdfJob, deadlineMs: number): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       // The thread gets its own copy (and owns it): the caller keeps using the bytes it passed.
       const bytes = job.bytes.slice();
       const worker = new Worker(new URL("./worker.ts", import.meta.url), {
         resourceLimits: {
-          maxOldGenerationSizeMb: options.heapMb,
+          maxOldGenerationSizeMb: options.memoryMb,
           maxYoungGenerationSizeMb: 32,
           stackSizeMb: 4,
         },
@@ -136,9 +181,22 @@ export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
         if (over) return;
         over = true;
         clearTimeout(timer);
+        running.delete(entry);
         void worker.terminate();
         outcome();
       };
+      const stopForMemory = () =>
+        finish(() =>
+          reject(
+            stopped("too_many_vertices", "it needed more memory than a sheet may use"),
+          ),
+        );
+      const entry: Running = {
+        stop: stopForMemory,
+        rssAtStart: process.memoryUsage.rss(),
+      };
+      running.add(entry);
+      watchMemory();
       const timer = setTimeout(
         () => finish(() => reject(stopped("timeout", "it ran out of time"))),
         deadlineMs,

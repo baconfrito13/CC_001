@@ -140,8 +140,8 @@ export const envSchema = z.object({
   PDF_INSPECT_SECONDS: limit(20, 1, 55),
   /** Wall-clock budget of one sheet, the engine's own deadline (the thread is stopped 10 s later). */
   PROCESSING_BUDGET_SECONDS: limit(240, 5, 280),
-  /** V8 heap limit of one PDF thread, in MB. */
-  PDF_WORKER_HEAP_MB: limit(1024, 128, 4096),
+  /** Memory ceiling in MB while PDFs are read (a Vercel function has 2 GB): past it, the oldest job is stopped. */
+  PDF_MEMORY_MB: limit(1536, 256, 8192),
 });
 
 export type Env = z.output<typeof envSchema>;

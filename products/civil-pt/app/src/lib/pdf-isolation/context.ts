@@ -17,7 +17,7 @@ export function getPdfIsolation(): PdfIsolation {
     mode: env.PDF_ISOLATION,
     inspectDeadlineMs: env.PDF_INSPECT_SECONDS * 1000,
     analyzeGraceMs: ANALYZE_GRACE_MS,
-    heapMb: env.PDF_WORKER_HEAP_MB,
+    memoryMb: env.PDF_MEMORY_MB,
     maxWorkers: MAX_WORKERS,
     log: logger,
   });

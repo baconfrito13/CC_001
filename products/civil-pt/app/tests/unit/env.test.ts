@@ -171,7 +171,7 @@ describe("adapters and limits (S-01)", () => {
       PDF_ISOLATION: "worker",
       PDF_INSPECT_SECONDS: 20,
       PROCESSING_BUDGET_SECONDS: 240,
-      PDF_WORKER_HEAP_MB: 1024,
+      PDF_MEMORY_MB: 1536,
     });
   });
 
@@ -340,7 +340,7 @@ describe("production boot guard (T-10, SR-08)", () => {
     expect(message({ PROCESSING_BUDGET_SECONDS: "4" })).toContain(
       "PROCESSING_BUDGET_SECONDS",
     );
-    expect(message({ PDF_WORKER_HEAP_MB: "64" })).toContain("PDF_WORKER_HEAP_MB");
+    expect(message({ PDF_MEMORY_MB: "64" })).toContain("PDF_MEMORY_MB");
     expect(message({ PDF_ISOLATION: "thread" })).toContain("PDF_ISOLATION");
   });
 
