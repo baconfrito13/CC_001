@@ -5,6 +5,8 @@
  *   - the `@/` alias of tsconfig.json: `@/lib/engine` is `src/lib/engine(.ts|/index.ts)`.
  */
 const SRC = new URL("../src/", import.meta.url);
+/** A real file extension: `sample-data.generated` has none, it is a TypeScript file's name. */
+const EXTENSION = /\.(?:[cm]?[jt]s|json|css|node|wasm)$/i;
 
 async function tryTypeScript(url, context, nextResolve) {
   for (const candidate of [`${url}.ts`, `${url}/index.ts`]) {
@@ -22,7 +24,7 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === "server-only") {
     return { url: "data:text/javascript,export {}", shortCircuit: true };
   }
-  if (specifier.startsWith("@/") && !/\.[a-z]+$/i.test(specifier)) {
+  if (specifier.startsWith("@/") && !EXTENSION.test(specifier)) {
     const found = await tryTypeScript(
       new URL(specifier.slice(2), SRC).href,
       context,
@@ -30,11 +32,7 @@ export async function resolve(specifier, context, nextResolve) {
     );
     if (found) return found;
   }
-  if (
-    /^\.{1,2}\//.test(specifier) &&
-    !/\.[a-z]+$/i.test(specifier) &&
-    context.parentURL
-  ) {
+  if (/^\.{1,2}\//.test(specifier) && !EXTENSION.test(specifier) && context.parentURL) {
     const found = await tryTypeScript(
       new URL(specifier, context.parentURL).href,
       context,
