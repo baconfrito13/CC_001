@@ -23,7 +23,7 @@ function script(answers: {
       if (answer === "network" || answer === undefined) throw new Error("network down");
       return { status: answer.status, body: answer.body ?? null };
     },
-    async put(url, f, onProgress) {
+    async put(url, _file, onProgress) {
       calls.push(`PUT ${url}`);
       onProgress(0.5);
       if (answers.put === "throw") throw new Error("connection reset");

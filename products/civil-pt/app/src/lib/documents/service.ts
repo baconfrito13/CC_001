@@ -237,7 +237,7 @@ export function createDocumentsService(deps: DocumentsDeps) {
     /** The browser lost the upload (US-02 criterion 4): drop the partial object right away. */
     async abortUpload(input: { userId: string; documentId: string }) {
       const document = await store.workspace.getDocument(input);
-      if (!document || document.status !== "pending_upload") return { ok: true } as const;
+      if (document?.status !== "pending_upload") return { ok: true } as const;
       await reject(input.userId, document, "interrupted");
       return { ok: true } as const;
     },
@@ -291,7 +291,7 @@ export function createDocumentsService(deps: DocumentsDeps) {
       if (retry !== null)
         return { ok: false, reason: "rate_limited", retryAfterSeconds: retry } as const;
       const document = await store.workspace.getDocument(input);
-      if (!document || document.status !== "ready")
+      if (document?.status !== "ready")
         return { ok: false, reason: "not_found" } as const;
       const signed = await storage.createSignedDownloadUrl({
         bucket: "uploads",

@@ -22,7 +22,6 @@ function useThumbnails(document: PublicDocument): Record<number, ThumbnailState>
   const [thumbnails, setThumbnails] = useState<Record<number, ThumbnailState>>({});
   const pages = document.sheets.map((sheet) => sheet.pageNo).join(",");
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `pages` is the content of document.sheets
   useEffect(() => {
     const controller = new AbortController();
     const wanted = pages.split(",").map(Number);
