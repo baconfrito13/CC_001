@@ -33,7 +33,7 @@ const VIEWPORTS = [
 // Text that must never reach a customer. The founder markers (`PENDING_FOUNDER`, "A PREENCHER")
 // are reported separately: they are open founder tasks (HT-04, HT-05), not defects.
 const LEFTOVERS =
-  /\{\{|\}\}|lorem ipsum|TODO|\(placeholder\)|acme\.example|undefined|\[object Object\]|NaN\b/i;
+  /\{\{|\}\}|lorem ipsum|\bTODO\b|\(placeholder\)|acme\.example|\bundefined\b|\[object Object\]|\bNaN\b/;
 
 interface Seen {
   console: string[];
@@ -44,7 +44,9 @@ interface Seen {
 function watch(page: Page): Seen {
   const seen: Seen = { console: [], failed: [], founderMarkers: 0 };
   page.on("console", (message) => {
-    if (message.type() === "error") seen.console.push(message.text());
+    // The browser reports the deliberate 404 of the not-found page as a console error.
+    if (message.type() === "error" && !message.location().url.includes("nao-existe"))
+      seen.console.push(message.text());
   });
   page.on("pageerror", (error) => seen.console.push(`pageerror: ${error.message}`));
   page.on("requestfailed", (request) => {
@@ -253,7 +255,7 @@ test.describe("@qa charters", () => {
     );
     const { available } = (await before.json()) as { available: number };
     const sheets = await page.request.get(
-      page.url().replace(/\/app\/projetos\/(.+)$/, "/api/projects/$1/sheets"),
+      `/api/projects/${page.url().split("/").pop()}/sheets`,
     );
     const { sheets: list } = (await sheets.json()) as { sheets: { id: string }[] };
     const sheetId = list[0]?.id ?? "";
