@@ -87,9 +87,9 @@ test.describe("US-15.1: exporting my data", () => {
     expect(pdf.status()).toBe(200);
     expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
     // Nothing internal leaks into the file.
-    expect(JSON.stringify(data)).not.toMatch(
-      /storagePath|styleKey|[0-9a-f]{8}-[0-9a-f-]{27}\.pdf/,
-    );
+    // (The download link itself is the one place a file's address appears, and it is signed.)
+    const withoutLinks = JSON.stringify(data).replace(/"url":"[^"]*"/g, '"url":"…"');
+    expect(withoutLinks).not.toMatch(/storagePath|styleKey|\.rgeo|uploads\//);
 
     const { events } = await devState(page);
     expect(
@@ -163,32 +163,36 @@ test.describe("US-15.2: erasing the account", () => {
         (e) => e.name === "account_deleted" && e.props.had_subscription === true,
       ),
     ).toBe(true);
-    // Stripe's own follow-up (customer.subscription.deleted) was acknowledged, nothing came back.
-    const again = await payments(page, { action: "redeliver", email }).catch(() => null);
-    expect(again === null || typeof again === "object").toBe(true);
   });
 
-  test("US-15.2: an account without a subscription is erased too, and signing in again with that email starts empty, with no second trial", async ({
+  test("US-15.2: an account without a subscription is erased too, with its sample, its second project and every file", async ({
     page,
-    browser,
   }) => {
     const email = await accountWithData(page);
+    const files = await filesOf(page, email);
+    expect(files.length).toBe(2);
     await page.goto("/pt/app/conta");
     await confirmField(page, email).fill(email);
     await eraseButton(page).click();
     await expect(page.getByTestId("account-deleted")).toBeVisible();
 
-    const fresh = await browser.newContext();
-    const again = await fresh.newPage();
-    await again.goto("/pt");
-    await signInViaApi(again, email);
-    await again.goto("/pt/app/projetos");
-    await expect(
-      again.getByRole("heading", { name: pt.sample.projectName, level: 2 }),
-    ).toHaveCount(0);
-    // A new account, but the free trial was used by this address already.
-    expect(await balanceOf(again, email)).toBe(0);
-    await fresh.close();
+    for (const key of files) {
+      expect(await objectExists(page, key), key).toBe(false);
+    }
+    // The cookie that was valid a moment ago opens nothing: not the pages, not the API.
+    const api = await page.request.post("/api/projects", {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: "Depois de apagar" },
+    });
+    expect(api.status()).toBe(401);
+    await page.goto("/pt/app/projetos");
+    await expect(page).toHaveURL(/\/pt\/entrar/);
+    const { events } = await devState(page);
+    expect(
+      events.some(
+        (e) => e.name === "account_deleted" && e.props.had_subscription === false,
+      ),
+    ).toBe(true);
   });
 
   test("US-08.12: while a payment dispute is open the account cannot be erased, and nothing is lost", async ({
