@@ -129,10 +129,14 @@ export function readXlsx(bytes: Uint8Array): { sheets: XlsxSheet[]; xml: string 
         (_, i) => values[i] ?? null,
       );
     }
+    // Every row as wide as the widest one, so a row reads the same whatever it leaves empty.
+    const width = Math.max(0, ...rows.map((row) => row?.length ?? 0));
     sheets.push({
       name,
       cells,
-      rows: Array.from({ length: rows.length }, (_, i) => rows[i] ?? []),
+      rows: Array.from({ length: rows.length }, (_, i) =>
+        Array.from({ length: width }, (_, column) => rows[i]?.[column] ?? null),
+      ),
     });
   }
   return { sheets, xml: everything };
