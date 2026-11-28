@@ -490,6 +490,172 @@ export interface Review {
   }): Promise<ReturnSheetResult>;
 }
 
+// ---------------------------------------------------------------------------------------
+// Quantity map (slice S-06, US-06): chapters, articles and the groups assigned to them
+// ---------------------------------------------------------------------------------------
+
+/** The units of an article: lengths, areas and (with a thickness) volumes. */
+export type MapUnit = "m" | "m2" | "m3";
+export const MAP_UNITS: readonly MapUnit[] = ["m2", "m", "m3"];
+export type MapNodeKind = "chapter" | "article";
+
+/** Chapters and articles a project may hold (a bound on what one account can store). */
+export const MAX_MAP_NODES = 500;
+export const MAX_MAP_CODE = 24;
+export const MAX_MAP_TITLE = 200;
+/** The thickness of a volume article, in metres (the column holds three decimals). */
+export const MAX_THICKNESS_M = 100;
+
+/** A chapter (a heading with articles under it) or an article (what is measured). */
+export interface MapNodeRecord {
+  id: string;
+  /** A chapter has none; an article is always under a chapter. */
+  parentId: string | null;
+  kind: MapNodeKind;
+  /** "1", "1.1": what the quantity map calls it. May be empty. */
+  code: string;
+  /** What the person typed. An article may lack it until the export (US-06 criterion 5). */
+  title: string;
+  /** Articles only. */
+  unit: MapUnit | null;
+  /** Volume articles only (unit `m3`), in metres. */
+  thicknessM: number | null;
+  sortOrder: number;
+}
+
+/**
+ * A measurement of the project that can go into the map: one group of a processed sheet, with
+ * where it comes from (the trace of the Excel) and where it was assigned.
+ */
+export interface MapGroupRecord {
+  id: string;
+  sheetId: string;
+  documentId: string;
+  fileName: string;
+  pageNo: number;
+  /** "Grupo n" exactly as the review page of the sheet numbers it. */
+  groupNo: number;
+  kind: "area" | "length";
+  stroke: string | null;
+  fill: string | null;
+  elementCount: number;
+  areaM2: number | null;
+  perimeterM: number | null;
+  lengthM: number | null;
+  reviewState: ReviewState;
+  articleId: string | null;
+  /** The sheet's scale changed after this was measured: the number is stale (US-03 criterion 3). */
+  needsRecalc: boolean;
+}
+
+/** Everything the map page and the export start from. Groups of sheets given back are not in it. */
+export interface ProjectMap {
+  nodes: MapNodeRecord[];
+  groups: MapGroupRecord[];
+}
+
+export type CreateMapNodeResult =
+  | { ok: true; node: MapNodeRecord }
+  | {
+      ok: false;
+      /** `parent_invalid`: not a chapter of this project. `too_many`: the project is full. */
+      reason: "not_found" | "parent_invalid" | "too_many";
+    };
+
+export type UpdateMapNodeResult =
+  | { ok: true; node: MapNodeRecord }
+  | {
+      ok: false;
+      /** `incompatible_groups`: a line cannot be measured in m² or m³. */
+      reason: "not_found" | "incompatible_groups";
+    };
+
+export type DeleteMapNodeResult =
+  | {
+      ok: true;
+      /** Articles removed with it (a chapter takes its articles along). */
+      articles: number;
+      /** Groups that were assigned to them and are free again. */
+      unassigned: number;
+    }
+  | { ok: false; reason: "not_found" };
+
+export type AssignGroupResult =
+  | {
+      ok: true;
+      /** False when the group was already there (no event is recorded for it). */
+      changed: boolean;
+      previousArticleId: string | null;
+      /** The article it went to (null when it was taken out of the map). */
+      article: { unit: MapUnit; hasThickness: boolean } | null;
+    }
+  | {
+      ok: false;
+      reason:
+        | "not_found"
+        | "article_not_found"
+        /** Only a group the person confirmed can be put in the map. */
+        | "not_confirmed"
+        /** A line cannot be measured in m² or m³. */
+        | "incompatible_unit"
+        /** The sheet is not `ready` any more or was given back. */
+        | "not_assignable";
+    };
+
+export type RecordExportResult = { ok: true } | { ok: false; reason: "not_found" };
+
+/**
+ * The quantity map of a project. Like the rest of the store, every method takes the user it
+ * acts for and answers "not found" for rows that belong to somebody else. The quantities are
+ * never stored: they are computed from the confirmed groups (src/lib/map/quantities.ts).
+ */
+export interface QuantityMap {
+  /** The nodes and the groups of the project, or null when it is not the user's. */
+  getMap(input: { userId: string; projectId: string }): Promise<ProjectMap | null>;
+  createNode(input: {
+    userId: string;
+    projectId: string;
+    kind: MapNodeKind;
+    parentId: string | null;
+    code: string;
+    title: string;
+    unit: MapUnit | null;
+    thicknessM: number | null;
+    now: Date;
+  }): Promise<CreateMapNodeResult>;
+  /** Replaces the four editable fields; a chapter keeps no unit and no thickness. */
+  updateNode(input: {
+    userId: string;
+    projectId: string;
+    nodeId: string;
+    code: string;
+    title: string;
+    unit: MapUnit | null;
+    thicknessM: number | null;
+  }): Promise<UpdateMapNodeResult>;
+  /** Removes a chapter with its articles, or one article; assigned groups become free. */
+  deleteNode(input: {
+    userId: string;
+    projectId: string;
+    nodeId: string;
+  }): Promise<DeleteMapNodeResult>;
+  /** Put a confirmed group in an article (moving it from another), or take it out (null). */
+  assignGroup(input: {
+    userId: string;
+    sheetId: string;
+    groupId: string;
+    articleId: string | null;
+  }): Promise<AssignGroupResult>;
+  /** One row per export: what the north-star metric counts. */
+  recordExport(input: {
+    userId: string;
+    projectId: string;
+    articles: number;
+    chapters: number;
+    now: Date;
+  }): Promise<RecordExportResult>;
+}
+
 export interface DataStore {
   readonly name: "memory" | "supabase";
   /** Throws when the store cannot answer: the health check turns that into a 503. */
@@ -499,6 +665,7 @@ export interface DataStore {
   readonly workspace: Workspace;
   readonly processing: ProcessingQueue;
   readonly review: Review;
+  readonly map: QuantityMap;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1010,4 +1177,155 @@ export const returnSheetSchema = z.union([
       ]),
     })
     .transform((r): ReturnSheetResult => r),
+]);
+
+// Quantity map (slice S-06)
+
+const mapUnit = z.enum(["m", "m2", "m3"]);
+
+const mapNodeJson = z.object({
+  id,
+  parent_id: id.nullable(),
+  kind: z.enum(["chapter", "article"]),
+  code: z.string(),
+  title: z.string(),
+  unit: mapUnit.nullable(),
+  thickness_m: z.number().nullable(),
+  sort_order: z.number().int(),
+});
+
+const toMapNode = (r: z.output<typeof mapNodeJson>): MapNodeRecord => ({
+  id: r.id,
+  parentId: r.parent_id,
+  kind: r.kind,
+  code: r.code,
+  title: r.title,
+  unit: r.unit,
+  thicknessM: r.thickness_m,
+  sortOrder: r.sort_order,
+});
+
+const mapGroupJson = z.object({
+  id,
+  sheet_id: id,
+  document_id: id,
+  file_name: z.string(),
+  page_no: z.number().int().positive(),
+  group_no: z.number().int().positive(),
+  kind: z.enum(["area", "length"]),
+  stroke: z.string().nullable(),
+  fill: z.string().nullable(),
+  element_count: z.number().int().nonnegative(),
+  area_m2: z.number().nullable(),
+  perimeter_m: z.number().nullable(),
+  length_m: z.number().nullable(),
+  review_state: reviewState,
+  article_id: id.nullable(),
+  needs_recalc: z.boolean(),
+});
+
+/** `null` is "not your project": the SQL function answers SQL null. */
+export const projectMapSchema = z
+  .object({ nodes: z.array(mapNodeJson), groups: z.array(mapGroupJson) })
+  .transform(
+    (r): ProjectMap => ({
+      nodes: r.nodes.map(toMapNode),
+      groups: r.groups.map(
+        (g): MapGroupRecord => ({
+          id: g.id,
+          sheetId: g.sheet_id,
+          documentId: g.document_id,
+          fileName: g.file_name,
+          pageNo: g.page_no,
+          groupNo: g.group_no,
+          kind: g.kind,
+          stroke: g.stroke,
+          fill: g.fill,
+          elementCount: g.element_count,
+          areaM2: g.area_m2,
+          perimeterM: g.perimeter_m,
+          lengthM: g.length_m,
+          reviewState: g.review_state,
+          articleId: g.article_id,
+          needsRecalc: g.needs_recalc,
+        }),
+      ),
+    }),
+  )
+  .nullable();
+
+export const createMapNodeSchema = z.union([
+  z
+    .object({ ok: z.literal(true), node: mapNodeJson })
+    .transform((r): CreateMapNodeResult => ({ ok: true, node: toMapNode(r.node) })),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.enum(["not_found", "parent_invalid", "too_many"]),
+    })
+    .transform((r): CreateMapNodeResult => r),
+]);
+
+export const updateMapNodeSchema = z.union([
+  z
+    .object({ ok: z.literal(true), node: mapNodeJson })
+    .transform((r): UpdateMapNodeResult => ({ ok: true, node: toMapNode(r.node) })),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.enum(["not_found", "incompatible_groups"]),
+    })
+    .transform((r): UpdateMapNodeResult => r),
+]);
+
+export const deleteMapNodeSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      articles: z.number().int().nonnegative(),
+      unassigned: z.number().int().nonnegative(),
+    })
+    .transform((r): DeleteMapNodeResult => r),
+  z
+    .object({ ok: z.literal(false), reason: z.literal("not_found") })
+    .transform((r): DeleteMapNodeResult => r),
+]);
+
+export const assignGroupSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      changed: z.boolean(),
+      previous_article_id: id.nullable(),
+      article: z.object({ unit: mapUnit, has_thickness: z.boolean() }).nullable(),
+    })
+    .transform(
+      (r): AssignGroupResult => ({
+        ok: true,
+        changed: r.changed,
+        previousArticleId: r.previous_article_id,
+        article: r.article
+          ? { unit: r.article.unit, hasThickness: r.article.has_thickness }
+          : null,
+      }),
+    ),
+  z
+    .object({
+      ok: z.literal(false),
+      reason: z.enum([
+        "not_found",
+        "article_not_found",
+        "not_confirmed",
+        "incompatible_unit",
+        "not_assignable",
+      ]),
+    })
+    .transform((r): AssignGroupResult => r),
+]);
+
+export const recordExportSchema = z.union([
+  z.object({ ok: z.literal(true) }).transform((r): RecordExportResult => r),
+  z
+    .object({ ok: z.literal(false), reason: z.literal("not_found") })
+    .transform((r): RecordExportResult => r),
 ]);
