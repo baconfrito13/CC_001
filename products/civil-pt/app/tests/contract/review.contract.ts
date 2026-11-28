@@ -482,6 +482,56 @@ export function defineReviewContract(
       expect(await giveBack(user, sheet.id)).toEqual({ ok: true, already: false });
     });
 
+    it("US-05.7: the same sheet given back twice at the same time goes back once and answers the other 'already'", async () => {
+      const user = await trialUser(5);
+      const made = [];
+      for (let i = 0; i < 3; i += 1)
+        made.push((await processed(user, minutes(5 + i))).sheet);
+      // A double click, or two tabs, on three sheets at once: the more the pairs, the likelier
+      // the two calls of one pair really overlap on a real server.
+      const results = await Promise.all(
+        made.flatMap((sheet) => [giveBack(user, sheet.id), giveBack(user, sheet.id)]),
+      );
+      expect(results.every((r) => r.ok)).toBe(true);
+      expect(results.filter((r) => r.ok && !r.already)).toHaveLength(3);
+      expect(await available(user)).toBe(5);
+    });
+
+    it("US-05.7: a confirmation and a return of the same sheet at the same time never both win", async () => {
+      const user = await trialUser(5);
+      const made = [];
+      for (let i = 0; i < 3; i += 1)
+        made.push((await processed(user, minutes(5 + i))).sheet);
+      const outcomes = await Promise.all(
+        made.map(async (sheet) => {
+          const [group] = await ws().listSheetGroups({ userId: user, sheetId: sheet.id });
+          const [confirmed, returned] = await Promise.all([
+            review().setGroupState({
+              userId: user,
+              sheetId: sheet.id,
+              groupId: group?.id ?? "",
+              state: "confirmed",
+              now: minutes(11),
+            }),
+            giveBack(user, sheet.id, minutes(11)),
+          ]);
+          return { sheet, confirmed, returned };
+        }),
+      );
+      for (const { sheet, confirmed, returned } of outcomes) {
+        expect(
+          confirmed.ok && returned.ok && !returned.already,
+          "a returned sheet that has a confirmed group",
+        ).toBe(false);
+        // Whatever won, the sheet and its groups say the same thing.
+        const record = await ws().getSheet({ userId: user, sheetId: sheet.id });
+        const groups = await ws().listSheetGroups({ userId: user, sheetId: sheet.id });
+        if (record?.creditReturned) {
+          expect(groups.some((g) => g.reviewState === "confirmed")).toBe(false);
+        }
+      }
+    });
+
     it("US-05.7: at most 3 sheets go back to the same lot", async () => {
       const user = await trialUser(5);
       const sheets = [];
