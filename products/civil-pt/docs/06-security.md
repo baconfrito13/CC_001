@@ -1,10 +1,176 @@
-# Auditoria de segurança, rondas 1 e 2 — Rastoplan (`civil-pt`)
+# Auditoria de segurança, rondas 1 a 3 — Rastoplan (`civil-pt`)
 
-> **Fase:** `qa` (secção de segurança) · **Rondas:** 1 e 2 de 3 (profundidade `standard`); a **ronda 2 está na secção 0** e prevalece sobre o estado das secções 1 a 9, que são o texto da ronda 1 · **Auditor:** `security-auditor` (independente do construtor) · **Datas:** 2026-11-28 · **Âmbito:** `products/civil-pt/app` · **Referência:** `factory/checklists/security.md` (ASVS nível 1) e modelo de ameaças T-01 a T-16 de `docs/04-architecture.md` §11.
+> **Fase:** `qa` (secção de segurança) · **Rondas:** 1, 2 e 3 de 3 (profundidade `standard`; a 3.ª é a última) · a **ronda 3 está na secção R3** e prevalece sobre a ronda 2 (secção 0) e sobre o texto da ronda 1 (secções 1 a 9) · **Auditor:** `security-auditor` (independente do construtor) · **Datas:** 2026-11-28 (rondas 1 e 2) e 2026-11-29 (ronda 3) · **Âmbito:** `products/civil-pt/app` · **Referência:** `factory/checklists/security.md` (ASVS nível 1) e modelo de ameaças T-01 a T-16 de `docs/04-architecture.md` §11.
+>
+> **Resumo da ronda 3 (2026-11-29, `afe452e`):** 0 P0, 0 P1, **1 P2 novo (SEC-17)**, 15 P3 (os 13 da ronda 2 mais SEC-18 e SEC-19). O diff das correções da ronda 2 (`7dae602..afe452e`) não tem impacto de segurança: 81 linhas de produto, sem tocar em autenticação, dados, faturação, cabeçalhos, migrações nem dependências. O P2 novo **não vem desse diff**: é uma falha de idempotência do *webhook* da Stripe (a reclamação do evento é confirmada antes de o efeito ser aplicado e nada a repõe se o processo morrer ou se a libertação falhar), que as rondas anteriores marcaram «Pass (estático)»: o caminho revisto era o de o tratamento lançar um erro, não o de a recuperação falhar ou o processo morrer. Sem ele a ronda seria limpa. Critério de saída `standard` (zero P0/P1, ≤ 5 P2 com dono, última ronda sem P0/P1 novos): **cumprido do lado da segurança**; condições antes do `lancar` na secção R3.1.
 >
 > **Resumo da ronda 2:** 0 P0, 0 P1, **0 P2**, 13 P3. Os três P2 da ronda 1 (SEC-01, SEC-02, SEC-03) ficam fechados na parte explorável, por revisão estática; falta a confirmação por execução do isolamento de PDF no *build* de produção e na Vercel (verificação **V-01**, bloqueante para o lançamento). **Atualização (ronda de correção 2, construtor, 2026-11-29):** a V-01 foi verificada por execução no *build* de produção e nos ficheiros que o *build* manda enviar por função (secção 0.9); fica só o *runtime* da Vercel, no *smoke* de uma *preview* do `launch`. Aguarda re-verificação do auditor.
 >
 > **Método e limites desta ronda:** revisão **estática** de todo o código de servidor, das 8 migrações SQL, da configuração (`next.config.ts`, CSP, `env.ts`, `vercel.json`) e dos testes que prometem cobertura, mais `npm audit`, deteção de segredos no código e no histórico, e licenças. **Não** compilei, não arranquei servidores nem corri testes (a QA está a corri-los) e **não editei código**. Tudo o que depende de um pedido real (cabeçalhos com `curl`, ciclo de 100 pedidos, *bundle* do cliente, arranque em produção com adaptadores de teste) está marcado «por confirmar (dinâmico)» e listado na secção 8 para a QA executar. Árvore revista: `civil-pt` em `0e33e30` (HEAD do repositório à hora da escrita), Node v22.23.5, `next` 16.4.6, `react` 19.3.1, `pdfjs-dist` 6.5.438, `stripe` 23.2.0, `zod` 4.6.7.
+
+## R3. Ronda 3: diff das correções da ronda 2, achados novos e estado final
+
+> **Árvore:** `afe452e` («civil-pt: qa — fix round 2»), árvore limpa (`git status` vazio), 2026-11-29, Node v22.23.5, `next` 16.4.6, `react` 19.3.1, `pdfjs-dist` 6.5.438, `stripe` 23.2.0, `zod` 4.6.7. **Diff revisto:** `7dae602..afe452e` em `products/civil-pt`, 20 ficheiros: **7 de produto** (`src/lib/seo.ts`, `pricing/page.tsx`, `legal/[doc]/page.tsx`, `api/dev/state/route.ts`, `pdf-isolation/index.ts`, `scripts/verify-worker-build.mts`, `package.json`: +81/−9 linhas), 6 de testes (`tests/e2e/qa-d001-async-payment.spec.ts`, `qa-devices.spec.ts`, `qa-v01-worker-build.spec.ts`, `seo.spec.ts`, `tests/support/worker-build.ts`, `tests/unit/seo.test.ts`: 810 linhas) e 7 de documentação e estado (`README`s, `05-build`, `06-qa-report`, `06-security`, `lessons`, `product.json`). **Sem alterações** em `supabase/`, `package-lock.json`, `next.config.ts`, `csp.ts`, `env.ts`, `vercel.json`, `.env.example`, autenticação nem faturação (`git diff --name-only`).
+
+### R3.1 Veredicto
+
+**Sem P0 e sem P1. Um P2 novo (SEC-17) e dois P3 novos (SEC-18, SEC-19).** Nenhum deles vem do diff da ronda 2: vieram de reler o caminho de recuperação do *webhook* e as regras de negócio da devolução de crédito e do portal da Stripe, que as rondas 1 e 2 tinham dado como «Pass (estático)» sem perguntar o que acontece quando a própria recuperação falha.
+
+| Severidade | Quantidade | IDs |
+|---|---|---|
+| P0 | 0 | — |
+| P1 | 0 | — (V-01 por confirmar na Vercel: P1 se falhar) |
+| **P2** | **1** | **SEC-17** (novo) |
+| P3 | 15 | SEC-04 a SEC-16 (ronda 1 e 2; SEC-12 e SEC-15 ganham sub-pontos) · **SEC-18 e SEC-19** (novos) |
+
+**Critério de saída `standard` do lado da segurança** (zero P0/P1 abertos, ≤ 5 P2 com dono e justificação, última ronda sem P0/P1 novos): **cumprido**. Não baixei a gravidade do SEC-17 para o conseguir: entre P2 e P3 ficou o nível mais alto (regra do playbook). O dono é o `fullstack-engineer` e a justificação para não bloquear o G2 é que o modo de teste não move dinheiro. **Condições que ficam para o `lancar`:**
+
+1. **SEC-17 fechado antes de `PAYMENTS_LIVE=true`** (a correção é pequena: uma migração e três testes). Se o orquestrador ainda tiver uma ronda de correção, é o melhor uso dela.
+2. **V-01, o *smoke* da *preview* da Vercel** (§0.9): P1 se o *worker* de PDF não arrancar lá.
+3. SEC-13 (os 11 eventos do *webhook* na tarefa A) e SEC-19 (portal da Stripe sem troca de plano), ambos na tarefa do fundador.
+4. Definições do Auth da Supabase da tarefa E (SEC-04, SEC-11) e `npm audit` repetido na véspera.
+
+### R3.2 Método e limites
+
+- Revisão **estática**. Li o diff completo (`git diff 7dae602..HEAD`), os ficheiros que ele toca e, **fora do diff**, o que ainda não tinha sido lido com a pergunta «e se isto falhar a meio»: `billing/{webhook,handlers,service,stripe-provider,stripe-schemas}.ts`, `ops/reconcile.ts`, `scripts/{reconcile-stripe,seed,erase-user}.mts`, `auth/{service,handlers,supabase,redirect,cookies,proxy}.ts`, `documents/{service,handlers,inspect}.ts`, `review/{handlers,service}.ts`, `map/handlers.ts`, `account/{handlers,service}.ts`, `processing/handlers.ts`, `pdf-isolation/*`, `http.ts`, `proxy.ts`, `next.config.ts`, `csp.ts`, `env.ts`, `storage/{supabase,paths}.ts`, as rotas `api/dev/*`, as páginas mock de pagamento, o modelo de email do Supabase e as migrações de `review`, `quantity_map`, `billing`, `ops` e as políticas de armazenamento de `init`.
+- Corri: `npm audit --omit=dev --audit-level=high` e `npm audit --json`, `npm outdated --omit=dev`, `git grep` e `git log --all -G` com os padrões da *checklist*, verificação do *lockfile* e `grep` de `eval(`/`new Function(` no `pdfjs-dist` instalado. **Não** compilei, não arranquei servidores nem corri testes (a QA está a corri-los) e **não editei código**. Não há `.next` nesta árvore, por isso o `grep` do *bundle* do cliente (S-04) continua a ser o que a QA registou (§8 do `06-qa-report.md`: 0 JWT e nenhum `service_role` em `.next/static`).
+- **`/security-review` não foi corrido como *skill*** (a ronda 2 e a QA também não): o diff da ronda 3 tem 81 linhas de produto e foi lido por inteiro; a `/code-review` de nível alto foi corrida pela QA na ronda 2 (`06-qa-report.md` §8). Fica registado como o resíduo que o playbook pede.
+- O que depende de execução está nas verificações R3.6.
+
+### R3.3 Revisão do diff `7dae602..afe452e`
+
+| Ficheiro | O que muda | Risco | Veredicto |
+|---|---|---|---|
+| `lib/seo.ts`, `pricing/page.tsx`, `legal/[doc]/page.tsx` | `generateMetadata(…, parent)` e `await parent`: as imagens `og:image`/`twitter:image` que a *layout* já resolveu (URL com *hash*, tipo, tamanho, `alt`) passam para o objeto da página | nenhuma entrada do utilizador; nenhum *sink* novo; o `dangerouslySetInnerHTML` da página legal continua a ser o Markdown do repositório processado no *build*, sem alteração | **Pass** |
+| `api/dev/state/route.ts` | novo `?isolation` devolve `{pdfIsolation}` | atrás de `devRoutesEnabled` (primeira linha do `GET`); 404 em produção; num *preview* mal configurado (SEC-12.1) só revela o modo de isolamento | **Pass** |
+| `pdf-isolation/index.ts` | só um comentário (3 linhas) | nenhum | **Pass** |
+| `package.json` | só os *scripts* `check` e `verify:build` | dependências e `package-lock.json` **iguais** (239 pacotes com `resolved`, todos de `registry.npmjs.org` e com `integrity`; nenhum pacote de produção com *script* de instalação) | **Pass** |
+| `scripts/verify-worker-build.mts`, `tests/support/worker-build.ts` | prova do *build* (V-01): copia os ficheiros do rasto `.nft.json` de uma função para um `mkdtemp` em `os.tmpdir()` e arranca o *worker* a partir daí | só corre no CI e no `npm run check`; recusa ligações simbólicas absolutas e ficheiros fora da pasta da app (`copyTraced`); o processo filho recebe só `PATH` e `NODE_ENV`; `rmSync` apenas da sua própria pasta temporária; prazos de 40 s e 60 s; não vai no *bundle* (`tests/` e `scripts/` estão fora de `src/`) | **Pass** |
+| `tests/e2e/qa-d001-async-payment.spec.ts` | assina eventos com o segredo da *mock* e com um errado (`whsec_not_the_secret_at_all`) | o segundo é um literal de teste (o `_` impede o padrão `whsec_[0-9A-Za-z]{16,}`), não é uma credencial | **Pass** |
+
+### R3.4 V-01 reavaliada (o que a evidência do construtor prova e o que não prova)
+
+Li o código da prova (`tests/support/worker-build.ts`, 334 linhas) em vez de aceitar a tabela da §0.9 como estava. **Não a repeti** (a QA corre o e2e). O raciocínio está certo e a prova **pode falhar**: `qa-v01-worker-build.spec.ts:61-73` deixa de fora o *chunk* do *worker*, um *chunk* de que ele depende e o `pdfjs-dist`, e exige que cada omissão faça a execução falhar. O que se verifica: o *chunk* existe, cada função cujo *bundle* o referencia lista-o no seu `.nft.json`, e o *worker* lê uma folha a partir só desses ficheiros copiados para uma pasta vazia. O servidor `output: "standalone"` movido para fora da árvore (26/26 e2e, segundo a §0.9) é o que exercita o *wrapper* real do Turbopack, que o *harness* só imita (`workerData.__turbopack_globals__: {}`).
+
+- **Prova:** o *build* de produção do Next 16.4.6 emite o *worker*, o rasto de ficheiros que a Vercel lê inclui-o em cada função que o pode arrancar, e arranca só com esses ficheiros. Isto fecha o risco «o Turbopack não emite o *worker*» que a ronda 2 deixou aberto.
+- **Não prova:** o *runtime* da Vercel (Node, 2 GB / 1 vCPU, `worker_threads` com `resourceLimits` sob a camada deles). Continua a ser o *smoke* de §0.9, **bloqueante do lançamento**, P1 se falhar (falha fechada, sem exposição de dados).
+- **Subproduto útil para o SEC-15(f):** o *harness* arranca o *worker* com um ambiente de só `PATH` e `NODE_ENV`, e o caminho do *worker* (`pdf-isolation/worker.ts`, `engine/*`, `documents/inspect.ts`, `scale/*`) não tem nenhuma referência a `process.env` nem a `getEnv` (`grep` vazio). Logo, passar `env: { NODE_ENV: "production" }` ao `new Worker` é seguro e retira da *thread* as chaves de serviço, da Stripe, o `CRON_SECRET` e o `HASH_SALT`.
+
+### R3.5 Achados novos
+
+| ID | Sev. | Área | Título | Dono |
+|---|---|---|---|---|
+| **SEC-17** | **P2** | Pagamentos / integridade (W-01, T-02, T-13) | O *webhook* reclama o evento antes de o aplicar; se o processo morrer ou a libertação falhar, o pagamento fica sem folhas e o `reconcile-stripe` não o vê | `fullstack-engineer` (migração + código), `qa-engineer` fecha |
+| SEC-18 | P3 | Lógica de negócio (T-07) | «Esta folha não funcionou» depois de exportar o mapa devolve o crédito e o cliente fica com o ficheiro | `fullstack-engineer` / `architect` |
+| SEC-19 | P3 | Pagamentos / configuração | O direito de uma subscrição segue os metadados do *checkout*, não o preço que a Stripe cobra; depende da configuração do portal | fundador (tarefa A) + `fullstack-engineer` |
+| SEC-12.5 | P3 | Configuração | `PROCESSING_MODE` por omissão é `inline` e a produção não o recusa | `devops` |
+| SEC-15(g) | P3 | Abuso (T-07) | Falhar não custa nada: um PDF hostil é tempo de executor grátis, por conta | `fullstack-engineer` |
+
+#### SEC-17 · P2 · O *webhook* reclama o evento antes de o aplicar e nada o repõe se o processo morrer ou se a libertação falhar
+
+- **Área / ASVS:** Pagamentos e lógica de negócio (V11, V13); *checklist* W-01 («idempotência por id de evento»), ameaças T-02 e T-13.
+- **Evidência:**
+  - `billing/webhook.ts:463-483` (`handle`): `claimEvent` → `dispatch` → **só se `dispatch` lançar** corre `releaseEvent`. O `releaseEvent` não está protegido: se ele próprio lançar, o erro original perde-se e a reclamação fica.
+  - `20261203100000_billing.sql:69-92`: `claim_event` faz `insert … on conflict do nothing` e `release_event` apaga; `data/rpc.ts:455-465`: cada uma é uma chamada HTTP separada ao PostgREST. O efeito (`linkCustomer`, `recordPurchase`, `grantLot`, …) são outras chamadas. **Não há transação comum nem arrendamento** (nenhum `finished_at`, nenhum prazo): uma reclamação existe para sempre.
+  - `ops/reconcile.ts:31-37`, `scripts/reconcile-stripe.mts:51` e `handled_events` (`20261205100000_ops.sql:54-60`): consideram «tratado» **qualquer id presente em `stripe_events`**; e o repasse (`processor.handle`) começa pelo mesmo `claimEvent`, por isso devolve `duplicate`. A rede de segurança documentada não consegue repor um evento reclamado e não aplicado.
+  - `tests/unit/billing-webhook.test.ts:~800-830` cobre «o tratamento falha → a reclamação é libertada → a repetição concede». **Não** cobre «o tratamento falha e a libertação também» nem «o processo morre entre a reclamação e o fim».
+- **Caminho (sem atacante; só a Stripe assina eventos):**
+  1. A Stripe entrega `checkout.session.completed` de um Passe pago.
+  2. O servidor reclama o `event.id` (confirmado na base de dados).
+  3. A base de dados ou a rede falham a meio do `dispatch` (uma Supabase em *brownout* é o caso típico: a falha que impede o `grantLot` impede também o `releaseEvent`), **ou** a função é terminada entre os passos 2 e o fim (limite de tempo, memória, reciclagem da instância, implantação).
+  4. A resposta é 500 ou nenhuma; a Stripe repete mais tarde.
+  5. A repetição encontra a reclamação e devolve `200 {"outcome":"duplicate"}`; a Stripe deixa de repetir.
+  6. O cliente pagou, não tem folhas, não há nenhuma linha de erro nova, e o `reconcile-stripe` responde «Os livros e a Stripe estão de acordo». Só se descobre por reclamação do cliente ou comparando a Stripe com `purchases` à mão. Uma variante mais fina: o processo cai depois do `recordPurchase` e antes do `grantLot`, e fica uma compra sem lote.
+- **Impacto:** dinheiro cobrado sem direito entregue, de forma silenciosa e sem o resgate previsto. É o mesmo efeito do SEC-01 (que foi P2), agora sem a condição «métodos tardios ativos»: vale para **qualquer** pagamento. Não é explorável por terceiros e a probabilidade por pagamento é baixa, mas é correlacionada com incidentes do fornecedor (quando acontece, acontece a vários clientes ao mesmo tempo). Rebaixar para P3 por ser raro seria trocar probabilidade por gravidade; ficou P2.
+- **Correção (a mais pequena; os efeitos já são idempotentes por construção — um pagamento tem uma compra e uma compra tem um lote — por isso repetir é seguro):**
+  1. `stripe_events.finished_at timestamptz` e uma função `finish_event(p_event)` chamada no fim de `handle` (com `try/catch` que só regista, porque o efeito já foi aplicado).
+  2. `claim_event` devolve `claimed: true` também quando já existe uma reclamação **sem** `finished_at` e com `received_at < p_now − interval '10 minutes'` (arrendamento maior do que a duração máxima da função), renovando-a com `update … where finished_at is null and received_at < …`.
+  3. `handled_events` (e o `handledEvents` em memória) só devolve ids com `finished_at`, para o `reconcile` os ver em falta.
+  4. Proteger o `releaseEvent` com `try/catch` que preserva o erro original e regista `webhook_release_failed` (com 2, a falha deixa de ser fatal).
+  5. Alerta em `ops/alerts` quando `count(stripe_events where finished_at is null and received_at < now() − 10 min) > 0`.
+  Alternativa mais cara: uma função SQL por tipo de evento que reclama e aplica numa só transação.
+- **Testes de regressão:** (1) unitário: o `grantLot` lança e o `releaseEvent` também → a repetição **depois do arrendamento** concede uma só vez; (2) contrato (memória, SQL em PGlite e Postgres real): reclamação sem `finish_event` → segunda reclamação imediata devolve `claimed:false`, passados 10 min devolve `true`, com `finish_event` nunca; `handled_events` não devolve o id por terminar; (3) e2e (`qa-d001`): variante em que o servidor falha o `grantLot` uma vez e a repetição assinada concede.
+- **Dono:** `fullstack-engineer`; fecha o `qa-engineer`. **Estado:** aberto; **recomendado fechar antes de `PAYMENTS_LIVE=true`**.
+
+#### SEC-18 · P3 · «Esta folha não funcionou» depois de exportar devolve o crédito e o cliente fica com o ficheiro
+
+- **Evidência:** `return_sheet` (`20261201100000_review.sql:323`) só exige que nenhum grupo da folha esteja `confirmed`; `set_group_review` (`:192`) deixa passar de `confirmed` para `pending` ou `rejected` sem olhar para `article_id` nem para exportações; o mapa só conta grupos confirmados e de folhas não devolvidas (`quantity_map.sql:get_project_map`, `map/quantities.ts:112-113`), por isso uma exportação **anterior** não é afetada; o limite é `returns_used < 3` por lote (`init.sql:184, 632-636`).
+- **Caminho:** conta com lote pago: processa uma folha (cobrada) → confirma os grupos → atribui a artigos → exporta o `.xlsx` → põe todos os grupos em «pendente» → «Esta folha não funcionou» → o crédito volta ao lote. Repetível até 3 vezes por lote (num Passe de 20, até 15 % das folhas). A versão sem exportar existe por desenho (US-05.7: as quantidades dos grupos pendentes veem-se no ecrã antes de devolver).
+- **Impacto:** fuga de receita pequena, limitada e deliberada. Não toca em dados de terceiros.
+- **Correção:** `return_sheet` recusa (`has_exported`) quando existe um `map_exports` do projeto posterior ao fim do processamento da folha, ou quando algum grupo da folha ainda tem `article_id`; `set_group_review` limpa o `article_id` quando o grupo deixa de estar `confirmed` (também evita um grupo não confirmado «pendurado» num artigo). Teste de contrato nos dois adaptadores.
+- **Estado:** aberto; aceitável com justificação escrita se o fundador preferir a simplicidade.
+
+#### SEC-19 · P3 · O direito de uma subscrição segue os metadados do *checkout*, não o preço cobrado
+
+- **Evidência:** `billing/webhook.ts:240-243` e `:302` (`offerOf(meta.offer, "subscription")`: o plano e as folhas vêm dos metadados que o servidor pôs ao criar a sessão); `stripe-schemas.ts` não lê o preço do item da subscrição nem da linha da fatura; `stripe-provider.ts:92-100` (`billingPortal.sessions.create` sem `configuration`, vale a configuração por omissão do painel); `docs/05-build.md:43` (a tarefa A pede só «o portal com cancelamento ao fim do período»).
+- **Caminho:** se o fundador ativar no portal «os clientes podem trocar de plano» (ou de quantidade), um cliente «Empresa» passa para um preço mais barato; a Stripe cobra o novo preço, mas os metadados da subscrição não mudam, e `onInvoicePaid` continua a conceder as folhas do plano caro. Com a configuração por omissão do portal (troca de plano desligada) não acontece.
+- **Impacto:** fuga de receita, só por configuração do fundador; não é *bypass* de pagamento.
+- **Correção:** (1) na tarefa A: «Portal de clientes: só cancelamento e métodos de pagamento; **desligar** troca de plano e de quantidade»; (2) defesa em profundidade: ler o preço do item da subscrição e da linha da fatura (confirmar o nome do campo na versão fixa da API) e, se não for o `STRIPE_PRICE_*` da oferta (`priceIdFor`), registar `subscription_price_mismatch` e não conceder (`UnprocessableEvent`) até alguém olhar.
+- **Estado:** aberto.
+
+**Acrescentos a achados existentes (sem ID novo):**
+
+- **SEC-12.5 · `PROCESSING_MODE`.** O valor por omissão é `inline` (`env.ts:100`) e `productionProblems` não o recusa; `docs/05-build.md:43` e a arquitetura pedem `after` em produção, mas só por escrito. Em `inline`, o pedido «Processar» de um cliente corre `executor.drain()` (a fila inteira, de todas as contas) dentro do seu próprio pedido, até ao `maxDuration`. **Correção:** recusar `inline` em produção como já se faz com `PDF_ISOLATION=inline`, ou fazer de `after` o valor por omissão quando `NODE_ENV=production`.
+- **SEC-15(g) · Falhar não custa nada.** `claim_next_sheet` limita a 3 folhas em processamento por conta (`processing_queue.sql:108`, `p_per_user`), uma folha que falha liberta a reserva (US-04, critério 4: «falha sem custo») e o limite de pedidos é 60/h (`process:<user>`). Um PDF de «bomba de formulários» passa o `finalize` (a inspeção não executa os operadores) e ocupa o executor até ao prazo do motor (240 s + 10 s) **sem custo para quem o carrega**. Uma só conta de avaliação mantém 3 lugares ocupados quase continuamente (até ~45 tentativas/h) e cada instância tem 2 lugares; os pedidos legítimos esperam, no pior caso, um ciclo de ~4 min (a fila é FIFO), e várias contas (3 novas por IP/dia; SEC-04 contorna isto) multiplicam o efeito. **Correção:** um disjuntor por conta: depois de 3 falhas `timeout` ou `too_many_vertices` em 24 h, `process` responde 429 com `Retry-After` durante 24 h e regista o evento; ou cobrar a folha a partir da 3.ª falha desse tipo. **V-02** passa a incluir este cenário (3 folhas hostis de uma conta + 1 normal de outra: a normal tem de acabar em menos de 60 s).
+- **SEC-15(f).** A viabilidade está provada em R3.4: `env: { NODE_ENV: "production" }` ao criar o *worker*.
+
+### R3.6 Estado de todos os achados e verificações pendentes
+
+| ID | Sev. | Estado na ronda 3 |
+|---|---|---|
+| SEC-01, SEC-02 (retenção), SEC-03 | P2 → fechados | **Fechados** (rondas 2 e 1); nenhum dos ficheiros em causa mudou na ronda 3 |
+| **SEC-17** | **P2** | **Novo, aberto**; fechar antes de `PAYMENTS_LIVE=true` |
+| SEC-04 a SEC-11 | P3 | **Abertos, sem alteração** (`http.ts`, `auth/*`, `csp.ts`, `waitlist/*`, `billing/handlers.ts`, migrações: nenhum no diff) |
+| SEC-12 | P3 | Aberto; **+ SEC-12.5** |
+| SEC-13 | P3 | Aberto: `HUMAN_TASKS.md` continua sem a tarefa A (`grep -i "webhook\|async_payment"` vazio) |
+| SEC-14 | P3 | Aberto, risco aceite |
+| SEC-15 | P3 | Aberto; **+ (g)** e a evidência para (f) |
+| SEC-16 | P3 | Aberto (`waitlist/handler.ts:22` e `withdrawal/handler.ts:22` iguais) |
+| **SEC-18**, **SEC-19** | P3 | **Novos, abertos** |
+
+| ID | Verificação por execução | Bloqueia |
+|---|---|---|
+| V-01 | *Smoke* da *preview* da Vercel (§0.9, passos 1 a 4) | **Sim: lançamento** (P1 se falhar) |
+| V-02 | Capacidade num contentor de 1 vCPU / 2 GB, **mais** o cenário SEC-15(g) | Não (P2 se mostrar morte do processo ou *event loop* > 5 s) |
+| V-03 | Migração `…206100000_retention.sql` antes do código novo | Não |
+| V-04 | Segundo `PUT` ao mesmo URL de carregamento assinado | Não |
+| **V-05** | Testes de contrato do SEC-17 em Postgres real (`npm run test:pg`) | Antes de `PAYMENTS_LIVE=true` |
+
+### R3.7 Verificações repetidas nesta ronda (D-01, S-01 a S-03, Z-01, Z-06)
+
+| Verificação | Comando / método | Resultado |
+|---|---|---|
+| Dependências (D-01) | `npm audit --omit=dev --audit-level=high` e `npm audit --json`, 2026-11-29 ≈ 00:55Z | `found 0 vulnerabilities`, exit 0; info 0, low 0, moderate 0, high 0, critical 0 (prod 44, dev 152, opcionais 137, *peer* 35, total 245) |
+| Desatualizadas | `npm outdated --omit=dev` | só `marked` 18.1.0 → 18.3.0 (minor) e `@types/node` 22 → 26 (de propósito, segue o *runtime* Node 22); `next`, `react`, `stripe`, `zod`, `pdfjs-dist`, `@supabase/*` e `resend` na versão mais recente |
+| *Lockfile* e cadeia (D-02, D-03) | leitura de `package-lock.json` | 239 pacotes com `resolved`, todos `registry.npmjs.org` e com `integrity`; nenhum de produção com `hasInstallScript`; `package-lock.json` fora do diff |
+| `pdfjs-dist` sem `eval` | `grep -c "eval(\|new Function("` em `pdf.mjs` e `pdf.worker.mjs` | 0 e 0 (6.5.438) |
+| Ficheiros de ambiente (S-01) | `git ls-files` e `git log --all --name-only` | só `app/.env.example` (sem valores atribuídos), hoje e na história |
+| Segredos na árvore (S-02) | `git grep -nIE` com os padrões da *checklist* (Stripe, Anthropic, AWS, GitHub, Slack, chave privada, JWT) | só o literal de teste `sk_live_abcdefghijklmnop12345` (`tests/unit/ops-sentry.test.ts:238`) e documentação que o cita; nenhum JWT; as atribuições genéricas (`secret`, `token`, `password` ou `api_key` = texto de 12 ou mais caracteres) só dão duas constantes de teste inventadas em `tests/unit` (`billing-service.test.ts:233`, `workspace-handlers.test.ts:556`) |
+| Segredos na história (S-03) | `git log --all -G'<padrões>' -- products/civil-pt` | 4 *commits*; as linhas encontradas são o mesmo literal de teste ou documentos que o citam |
+| Chave de serviço só no servidor (Z-06) | `grep -rnE "SERVICE_ROLE\|service_role" src` | só `auth/index.ts:26`, `storage/index.ts:15`, `data/index.ts:21` (todos em módulos `server-only`) e `env.ts`; 25 módulos `server-only` |
+| Inventário de rotas (Z-01), estático | 39 `route.ts` e os `handlers.ts` | **22** exigem sessão (`authorize`: origem 403 nas escritas, 401 sem sessão), **8** são públicas por desenho (4 de `auth`, `health`, `billing/founder`, `waitlist`, `withdrawal`), **2** só com `CRON_SECRET` em tempo constante, **1** só com assinatura Stripe sobre o corpo cru, **6** `api/dev/*` só em modo de teste (cada uma abre com `devRoutesEnabled`). Páginas `/app/*` que mostram dados (`projetos`, `projetos/[id]`, `folhas/[id]`, `mapa/[id]`, `conta`): cada uma chama `userFromCookies()` por si (a *layout* sozinha não chega, porque não volta a correr na navegação do cliente); `/app` só redireciona |
+| `server actions`, SSRF, HTML | `grep` | nenhum `"use server"`; nenhum `fetch` do servidor a URL do utilizador (só Stripe/Resend/Sentry/*webhook* da lista de espera, de configuração); `dangerouslySetInnerHTML` só em `legal/[doc]/page.tsx` e `JsonLd.tsx` |
+| Vistas, funções e políticas SQL (Z-04, Z-06) | leitura das 9 migrações e um *script* que percorre os `create function` | uma só vista (`sheet_lot_balances`) com `security_invoker = true`; nenhuma política de escrita em `storage.objects` (só `select` por dono, `init.sql:438-443`); **81 definições de função, todas com `search_path`**; as 9 migrações terminam com `revoke execute on all functions in schema public from public, anon, authenticated` e `alter default privileges … revoke execute` (`init.sql:948`); zero `using (true)` |
+
+### R3.8 *Checklist* de segurança: itens cujo estado mudou na ronda 3
+
+| ID | Ronda 2 | Ronda 3 |
+|---|---|---|
+| W-01 (*webhook*) | P\* | **P\*** assinatura e janela · **F (P2)** idempotência sob falha: SEC-17 |
+| W-04 (limites de débito) | P (parcial) | P (parcial): + SEC-15(g) |
+| I-05 (limites de ficheiros, tempo, memória) | P\* | P\* (V-01 provada no *build*; falta a Vercel) |
+| T-02 (*webhook* forjado/repetido) | Mitigada | **Parcial**: autenticidade e repetição sim; recuperação de falha não (SEC-17) |
+| T-07 (abuso económico) | Parcial | Parcial: + SEC-15(g), SEC-18 |
+| T-13 (reembolso, disputa, pagamento tardio) | Mitigada (SEC-13) | Mitigada (SEC-13, SEC-17, SEC-19) |
+| Todos os outros | — | Sem alteração (S-01 a S-03, D-01 a D-04, Z-01, Z-06 repetidos em R3.7) |
+
+### R3.9 Notas de integridade da ronda 3
+
+- Os únicos pedidos de rede foram `npm audit` e `npm outdated` (registo do npm); o resultado foi lido como dados. Não consultei páginas de terceiros nesta ronda e nenhum conteúdo obtido continha pedidos dirigidos a este trabalho.
+- Escrevi só este ficheiro e o registo de lições; não toquei em código, testes, migrações, `HUMAN_TASKS.md` nem em `product.json` (SEC-13, SEC-17, SEC-18 e SEC-19 são para o orquestrador e o `fullstack-engineer`).
+- A descrição do comportamento da Stripe e do Supabase (limites do portal, campos da API) vem do código e da documentação do repositório, não de uma consulta nova; onde o nome de um campo pode ter mudado com a versão da API, digo-o e peço confirmação na versão fixa.
+
+---
 
 ## 0. Ronda 2: verificação das correções e revisão do código novo
 
@@ -43,7 +209,7 @@ Restam 13 P3 (9 da ronda 1 sem alteração e 4 novos, SEC-13 a SEC-16, três del
 |---|---|---|---|
 | SEC-01 | P2 | **Fechado (estático).** Resíduo operacional em **SEC-13** (P3) | `billing/webhook.ts:68-76` (`HANDLED_EVENT_TYPES` com os dois tipos novos), `:193-200` (sem concessão se `payment_status !== "paid"`), `:440-444` (`async_payment_succeeded` → `onCheckoutCompleted`; `async_payment_failed` → só *log*); `recordPurchase` com `stripeRef = payment_intent ?? session.id` e `on conflict (stripe_ref) do nothing` (`20261203100000_billing.sql:146`); `reconcile-stripe` usa a mesma lista (`ops/reconcile.ts:28`); `tests/unit/billing-webhook.test.ts`, bloco «D-001» (8 testes: `unpaid` não concede; confirmação concede uma vez, com 90 dias a contar da confirmação; duplicada; confirmação antes do checkout; falha; conta apagada; objeto inválido; lista de tipos) |
 | SEC-02 | P2 | **Retenção fechada (estático).** O *hash* sem sal passa a **SEC-14** (P3) | `20261206100000_retention.sql` (mesma assinatura de `purge_counters(timestamptz)`, `security definer`, `search_path = ''`, `EXECUTE` só para `service_role`; apaga `user_id is null and created_at < p_now - interval '12 months'`); espelho em `data/memory.ts:135-148` (`monthsBefore`, também `<` estrito); `ops/service.ts` soma `trialGrants`; contrato `tests/contract/ops.contract.ts` («a trial fingerprint») corre em memória, em SQL no PGlite e em Postgres real (`tests/contract/{memory,sql}.test.ts`, `tests/pg/contract.test.ts`) com os limites exatos (no dia 12 meses fica; 1 ms depois vai; conta viva nunca; recente de outra conta eliminada fica); política `src/content/legal/{pt,en}/privacy.md` (linhas 28 e 78) já diz «até 12 meses depois da data em que a avaliação foi concedida» |
-| SEC-03 | P2 | **Fechado na forma (estático); falta confirmação por execução (V-01).** Resíduos em **SEC-15** (P3) | `pdf-isolation/{index,worker,protocol,context}.ts`; `documents/context.ts` e `processing/context.ts` passam `getPdfIsolation()` ao serviço e ao executor; todos os outros pontos de entrada do pdf.js no servidor foram enumerados (`grep openPdf|analyzeSheet|inspectPdf`): só `scripts/` (operador, ficheiros próprios) ficam fora do isolamento; `env.ts:137-147, 247-249` (limites com mínimo e máximo, `PDF_INSPECT_SECONDS ≤ 55 < maxDuration 60` do `finalize`, `PROCESSING_BUDGET_SECONDS ≤ 280` + 10 s de folga `< 300` do `process`; `inline` recusado em produção); `fixtures/abuse.ts` e `tests/engine/pdf-isolation.test.ts` (a bomba de formulários, a bomba de texto, o teto de memória, o ciclo de páginas, a tabela `xref` de 5 milhões de linhas, 3000 formulários encaixados, o `event loop` medido com um temporizador de 50 ms) e `tests/e2e/qa-t04-hostile-pdf.spec.ts` (servidor de produção, `/api/health` a responder < 3 s e saldo intacto) |
+| SEC-03 | P2 | **Fechado na forma (estático); falta confirmação por execução (V-01).** Resíduos em **SEC-15** (P3) | `pdf-isolation/{index,worker,protocol,context}.ts`; `documents/context.ts` e `processing/context.ts` passam `getPdfIsolation()` ao serviço e ao executor; todos os outros pontos de entrada do pdf.js no servidor foram enumerados (`grep openPdf\|analyzeSheet\|inspectPdf`): só `scripts/` (operador, ficheiros próprios) ficam fora do isolamento; `env.ts:137-147, 247-249` (limites com mínimo e máximo, `PDF_INSPECT_SECONDS ≤ 55 < maxDuration 60` do `finalize`, `PROCESSING_BUDGET_SECONDS ≤ 280` + 10 s de folga `< 300` do `process`; `inline` recusado em produção); `fixtures/abuse.ts` e `tests/engine/pdf-isolation.test.ts` (a bomba de formulários, a bomba de texto, o teto de memória, o ciclo de páginas, a tabela `xref` de 5 milhões de linhas, 3000 formulários encaixados, o `event loop` medido com um temporizador de 50 ms) e `tests/e2e/qa-t04-hostile-pdf.spec.ts` (servidor de produção, `/api/health` a responder < 3 s e saldo intacto) |
 | SEC-04 a SEC-12 | P3 | **Sem alteração.** Nenhum dos ficheiros em causa foi tocado (`http.ts`, `auth/service.ts`, `auth/supabase.ts`, `csp.ts`, `billing/handlers.ts`, `waitlist/*`, migrações `…150000` a `…205100000`); nenhuma migração nova revoga os *grants* de escrita (SEC-04) | `git diff --stat 0e33e30..7dae602 -- src supabase` |
 
 Notas sobre os itens sem alteração, à luz do código novo:
@@ -195,7 +361,7 @@ Os IDs `SEC-nn` são provisórios: a QA atribui os `D-nnn` do registo de defeito
 | Preço/direito nunca vêm do cliente (T-13) | **Pass** | `CheckoutSchema` só aceita `offer` (id do catálogo) e `locale`; preço sai do `STRIPE_PRICE_*` do servidor; preço de fundador decidido no servidor (`founderPriceAvailable`) |
 | Livro-razão de folhas (T-06) | **Pass (estático)** | `reserve_sheet` com `for update` no perfil; `release_sheet … returns_used < 3` num só `UPDATE`; `submit_sheet` bloqueia a folha primeiro (ordem folha → perfil → lote); testes de concorrência em PG 16 real (`tests/pg/concurrency.test.ts`) |
 | Sessão e cookies (A-03) | **Pass (estático)** | `supabase.ts:~108` força `httpOnly: true`, `secure` conforme `x-forwarded-proto`; `maxAge` 30 dias (`supabase-clients.ts`); `SameSite=Lax` por omissão do `@supabase/ssr`; a mock usa `lax` + `httpOnly` (`mock.ts`) |
-| Redirecionamentos (A-04, T-14, SR-14) | **Pass** | `auth/redirect.ts`: só `/(en|pt)/(app|pricing|precos)…`, recusa `//`, `\`, `..`, controlo e a forma decodificada; usado em `otp`, `verify`, `confirm` e na página `entrar`; 303 com `Location` relativo |
+| Redirecionamentos (A-04, T-14, SR-14) | **Pass** | `auth/redirect.ts`: só `/(en\|pt)/(app\|pricing\|precos)…`, recusa `//`, `\`, `..`, controlo e a forma decodificada; usado em `otp`, `verify`, `confirm` e na página `entrar`; 303 com `Location` relativo |
 | *Token* do email só consumido por POST (US-01.3) | **Pass** | `auth/confirm/page.tsx` não toca no *token* (só o põe num campo oculto) e define `referrer: same-origin`; `handleConfirm` é POST com `isSameOrigin` |
 | Validação de entrada (I-01) | **Pass** | Todos os corpos passam por `readJsonBody` (limite 1–4 KB, `application/json` obrigatório) + `z.strictObject(...)`; ids de caminho validados como UUID; `JSON.parse` só em `http.ts`, `engine/package.ts` (dados nossos) e `consent.ts` (cliente, protegido por `try`); sem SQL construído por *strings* (todas as chamadas são `supabase.rpc`; nenhum `execute format` nas migrações) |
 | Saídas e XSS (I-02, T-12) | **Pass** | `dangerouslySetInnerHTML` só em `legal/[doc]/page.tsx` (Markdown do repositório, não do utilizador) e `JsonLd.tsx` (escapa `<`); cor de caneta só entra em `style` depois de `penOf` validar `#rrggbb` (`components/review/pen.ts`); nomes de ficheiro/projeto são texto React |
@@ -212,7 +378,7 @@ Os IDs `SEC-nn` são provisórios: a QA atribui os `D-nnn` do registo de defeito
 | Dependências (D-01) | **Pass** | `npm audit --omit=dev --audit-level=high` → `found 0 vulnerabilities` (exit 0); `npm audit` completo (inclui dev) → 0. Versões todas exatas. |
 | *Lockfile* e *scripts* de instalação (D-02, D-03) | **Pass** | `package-lock.json` rastreado; nenhum pacote de produção com `hasInstallScript` |
 | Licenças (D-04) | **Pass** | Produção: MIT 52, Apache-2.0 20, ISC 2, BSD-3 1, 0BSD 1, MIT-0 1, Unlicense 1, CC-BY-4.0 1 (`caniuse-lite`, só dados), e **LGPL-3.0** em 14 pacotes **opcionais** `@img/sharp-libvips-*`/`sharp-*` (binários nativos do `sharp`, ligação dinâmica, não distribuídos por nós). Nenhum GPL/AGPL. |
-| Segredos (S-01 a S-03) | **Pass** | `git ls-files | grep .env` → só `.env.example` (sem valores); `.gitignore` cobre `.env*`; `git grep` com todos os padrões da *checklist* → só uma ocorrência, o literal de teste `sk_live_abcdefghijklmnop12345` em `tests/unit/ops-sentry.test.ts:238`; histórico (`git log --all -G`) → só esse mesmo literal; `MOCK_WEBHOOK_SECRET` (`whsec_rastoplan_mock_adapter_only`) e `DEV_*_SECRET` são constantes de modo de teste, recusadas em produção |
+| Segredos (S-01 a S-03) | **Pass** | `git ls-files \| grep .env` → só `.env.example` (sem valores); `.gitignore` cobre `.env*`; `git grep` com todos os padrões da *checklist* → só uma ocorrência, o literal de teste `sk_live_abcdefghijklmnop12345` em `tests/unit/ops-sentry.test.ts:238`; histórico (`git log --all -G`) → só esse mesmo literal; `MOCK_WEBHOOK_SECRET` (`whsec_rastoplan_mock_adapter_only`) e `DEV_*_SECRET` são constantes de modo de teste, recusadas em produção |
 
 ## 3. Achados
 
@@ -452,11 +618,13 @@ Também fica por executar nesta ronda: `/security-review` e `/code-review` sobre
 
 ## 9. Para o fundador (reflexo em `HUMAN_TASKS.md`; ainda **não** adicionado, a QA/`launch` decide)
 
-Quando criares o projeto Supabase (tarefa E) e a conta Stripe (tarefa A), três definições que o Claude não pode fazer por ti e que fecham achados:
+Quando criares o projeto Supabase (tarefa E) e a conta Stripe (tarefa A), cinco pontos que o Claude não pode fazer por ti e que fecham achados (os 4 e 5 são da ronda 3):
 
 1. **Stripe, métodos de pagamento:** deixa só **cartões** ativos (SEC-01). *Ronda 2:* o código já trata `async_payment_succeeded`; se um dia ativares Multibanco ou débito SEPA, o *endpoint* do *webhook* tem de subscrever os **11 eventos** de `HANDLED_EVENT_TYPES` (SEC-13).
 2. **Supabase, Authentication:** ativa a proteção por CAPTCHA, em *Rate Limits* baixa «Verification requests» e «Sign-ups and sign-ins», confirma `otp_expiry = 600`, limita os URLs de redirecionamento a `https://<domínio>/**` (SEC-04).
 3. **Supabase, gasto:** define um limite de gasto e alertas de armazenamento (SEC-09).
+4. **Stripe, portal de clientes (ronda 3, SEC-19):** deixa só o cancelamento (ao fim do período) e a gestão de métodos de pagamento; **desliga** «os clientes podem trocar de plano» e a alteração de quantidade. O direito às folhas segue o plano escolhido no *checkout*, não o preço que a Stripe cobra depois.
+5. **Antes de ligar pagamentos reais (ronda 3, SEC-17):** só passes `PAYMENTS_LIVE=true` depois de o Claude te dizer que o SEC-17 está fechado (uma falha a meio de um *webhook* pode deixar um pagamento sem folhas e sem aviso). Na primeira semana depois de lançar, corre `npm run reconcile-stripe` em modo de leitura (SEC-13).
 
 ## 10. Registo de rondas
 
@@ -464,3 +632,4 @@ Quando criares o projeto Supabase (tarefa E) e a conta Stripe (tarefa A), três 
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-11-28 | estática + `npm audit` | 0 | 0 | 3 | 9 | sem execução de código; pendentes os testes dinâmicos da secção 8 e `/security-review` |
 | 2 | 2026-11-28 | estática do diff `0e33e30..7dae602` + `npm audit` + segredos | 0 | 0 | 0 | 13 | SEC-01, SEC-02 e SEC-03 fechados no código; novos SEC-13 a SEC-16 (P3); pendentes V-01 (worker no build de produção e na Vercel, bloqueante) e V-02; `/security-review` e `/code-review` por correr no fecho da QA |
+| 3 | 2026-11-29 | estática do diff `7dae602..afe452e` + releitura do caminho de recuperação do *webhook*, da devolução de crédito e do portal + `npm audit` + segredos + inventário de rotas | 0 | 0 | **1** | 15 | **SEC-17 (P2, novo)**: reclamação do evento sem arrendamento, invisível ao `reconcile-stripe`; novos SEC-18 e SEC-19 (P3) e sub-pontos SEC-12.5 e SEC-15(g); o diff da ronda 2 não tem impacto de segurança; V-01 reavaliada (prova do *build* correta, falta o *runtime* da Vercel); critério de saída `standard` cumprido do lado da segurança, com SEC-17 a fechar antes de `PAYMENTS_LIVE=true` |
