@@ -6,7 +6,7 @@
   "idea": "criar um produto como o deste site mas adaptado ao mercado português: https://civils.ai/",
   "type": "ai-app",
   "status": "active",
-  "phase": "qa",
+  "phase": "launch",
   "depth": "standard",
   "depth_locked": false,
   "phases": {
@@ -57,9 +57,12 @@
       "summary": "4/4 fatias; checks verdes"
     },
     "qa": {
-      "status": "in_progress",
+      "status": "done",
       "started": "2026-11-28",
-      "started_at": "2026-11-28T23:36:34Z"
+      "started_at": "2026-11-28T23:36:34Z",
+      "completed": "2026-11-29",
+      "completed_at": "2026-11-29T01:47:47Z",
+      "summary": "G2 ok · perf 99 a11y 100 seo 100"
     },
     "legal": {
       "status": "done",
@@ -118,10 +121,11 @@
     "20261127T134901Z:checkpoint:strategy",
     "20261128T135602Z:checkpoint:brand+architecture",
     "20261128T180432Z:checkpoint:legal+gtm",
-    "20261128T180432Z:checkpoint:build"
+    "20261128T180432Z:checkpoint:build",
+    "20261128T180432Z:checkpoint:qa"
   ],
   "metrics": {
-    "turn_output_tokens_k": 2560,
+    "turn_output_tokens_k": 3359,
     "research_tracks": 4,
     "research_tracks_failed": 0,
     "critic_fatal": 0,
@@ -132,6 +136,13 @@
     "strategy_revised": true,
     "build_slices": 4,
     "build_slices_ok": 4,
-    "integration_green": true
+    "integration_green": true,
+    "qa_rounds": 3,
+    "fix_rounds": 2,
+    "security_high_found": 1,
+    "g2_passed": true,
+    "lighthouse_performance": 99,
+    "lighthouse_accessibility": 100,
+    "lighthouse_seo": 100
   }
 }

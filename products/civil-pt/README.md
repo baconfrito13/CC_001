@@ -3,7 +3,7 @@
 > Mapas de quantidades (medições) a partir de plantas PDF, com IA, para empreiteiros e projetistas em Portugal
 
 <!-- factory:status:start -->
-**Estado:** 🟢 ativo · **Fase atual:** 06 Qualidade · **Profundidade:** standard · **Score G1:** 2.5 (KILL)
+**Estado:** 🟢 ativo · **Fase atual:** 09 Lançamento · **Profundidade:** standard · **Score G1:** 2.5 (KILL)
 
 | # | Fase | Estado | Resumo |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | 03 | Marca | ✅ | Nome escolhido: Rastoplan (rasto + plan). Domínio: rastoplan.com disponível segundo a ferramenta Shopify generate-domain-names em 2026-11-28 |
 | 04 | Arquitetura | ✅ | Arquitetura do civil-pt (Rastoplan) escrita e validada com 'factory.py validate civil-pt'. Escolhi a receita 'web-saas', apesar de 'product. |
 | 05 | Construção | ✅ | 4/4 fatias; checks verdes |
-| 06 | Qualidade | 🔄 |  |
+| 06 | Qualidade | ✅ | G2 ok · perf 99 a11y 100 seo 100 |
 | 07 | Legal | ✅ | Fase legal do civil-pt (Rastoplan) repetida como v2: o pacote já existia (escrito antes do código) e foi auditado e reconciliado com o códig |
 | 08 | Go-to-market | ✅ | A fase gtm do Rastoplan (civil-pt) já tinha um plano completo de uma passagem anterior. Revi-o, fechei duas lacunas e deixei-o pronto para a |
 | 09 | Lançamento | ⬜ |  |
