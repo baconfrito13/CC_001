@@ -49,6 +49,15 @@ export async function GET(request: Request) {
     );
   }
 
+  // `?isolation`: where this server reads PDFs. `worker` is what production runs (V-01): a suite
+  // that quietly ran on `inline` would prove nothing about the thread that reads hostile files.
+  if (new URL(request.url).searchParams.has("isolation")) {
+    return Response.json(
+      { pdfIsolation: getEnv().PDF_ISOLATION },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const storage = await getObjectStorage();
   if (!isMemoryObjectStorage(storage)) return problem(404, "not_found");
 

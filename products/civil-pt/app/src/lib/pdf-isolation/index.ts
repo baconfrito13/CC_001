@@ -168,6 +168,9 @@ export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
     return new Promise<T>((resolve, reject) => {
       // The thread gets its own copy (and owns it): the caller keeps using the bytes it passed.
       const bytes = job.bytes.slice();
+      // Turbopack turns this URL into a chunk of its own next to the route's bundles. That the chunk
+      // is emitted, shipped with every function that can start it and starts from only those files
+      // is checked on every build (V-01: `npm run verify:build`, tests/e2e/qa-v01-worker-build.spec.ts).
       const worker = new Worker(new URL("./worker.ts", import.meta.url), {
         resourceLimits: {
           maxOldGenerationSizeMb: options.memoryMb,

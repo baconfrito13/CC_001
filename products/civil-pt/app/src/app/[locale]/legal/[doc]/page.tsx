@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { container } from "@/components/ui";
@@ -33,7 +33,10 @@ function resolve(locale: string, doc: string) {
   return { locale, doc };
 }
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+export async function generateMetadata(
+  { params }: PageParams,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
   const { locale, doc } = await params;
   const resolved = resolve(locale, doc);
   if (!resolved) return {};
@@ -47,6 +50,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
       `/legal/${resolved.doc}`,
       `${entry.label} | ${site.name}`,
       entry.description,
+      await parent,
     ),
   };
 }

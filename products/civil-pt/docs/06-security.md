@@ -1,10 +1,171 @@
-# Auditoria de segurança, ronda 1 — Rastoplan (`civil-pt`)
+# Auditoria de segurança, rondas 1 e 2 — Rastoplan (`civil-pt`)
 
-> **Fase:** `qa` (secção de segurança) · **Ronda:** 1 de 3 (profundidade `standard`) · **Auditor:** `security-auditor` (independente do construtor) · **Data:** 2026-11-28 · **Âmbito:** `products/civil-pt/app` · **Referência:** `factory/checklists/security.md` (ASVS nível 1) e modelo de ameaças T-01 a T-16 de `docs/04-architecture.md` §11.
+> **Fase:** `qa` (secção de segurança) · **Rondas:** 1 e 2 de 3 (profundidade `standard`); a **ronda 2 está na secção 0** e prevalece sobre o estado das secções 1 a 9, que são o texto da ronda 1 · **Auditor:** `security-auditor` (independente do construtor) · **Datas:** 2026-11-28 · **Âmbito:** `products/civil-pt/app` · **Referência:** `factory/checklists/security.md` (ASVS nível 1) e modelo de ameaças T-01 a T-16 de `docs/04-architecture.md` §11.
+>
+> **Resumo da ronda 2:** 0 P0, 0 P1, **0 P2**, 13 P3. Os três P2 da ronda 1 (SEC-01, SEC-02, SEC-03) ficam fechados na parte explorável, por revisão estática; falta a confirmação por execução do isolamento de PDF no *build* de produção e na Vercel (verificação **V-01**, bloqueante para o lançamento). **Atualização (ronda de correção 2, construtor, 2026-11-29):** a V-01 foi verificada por execução no *build* de produção e nos ficheiros que o *build* manda enviar por função (secção 0.9); fica só o *runtime* da Vercel, no *smoke* de uma *preview* do `launch`. Aguarda re-verificação do auditor.
 >
 > **Método e limites desta ronda:** revisão **estática** de todo o código de servidor, das 8 migrações SQL, da configuração (`next.config.ts`, CSP, `env.ts`, `vercel.json`) e dos testes que prometem cobertura, mais `npm audit`, deteção de segredos no código e no histórico, e licenças. **Não** compilei, não arranquei servidores nem corri testes (a QA está a corri-los) e **não editei código**. Tudo o que depende de um pedido real (cabeçalhos com `curl`, ciclo de 100 pedidos, *bundle* do cliente, arranque em produção com adaptadores de teste) está marcado «por confirmar (dinâmico)» e listado na secção 8 para a QA executar. Árvore revista: `civil-pt` em `0e33e30` (HEAD do repositório à hora da escrita), Node v22.23.5, `next` 16.4.6, `react` 19.3.1, `pdfjs-dist` 6.5.438, `stripe` 23.2.0, `zod` 4.6.7.
 
-## 1. Veredicto
+## 0. Ronda 2: verificação das correções e revisão do código novo
+
+> **Árvore:** `7dae602` («civil-pt: qa — fix round 1»), sem alterações por consolidar em `products/civil-pt`. **Diff revisto:** `0e33e30..7dae602`, 44 ficheiros, dos quais 19 de produto (`src/`, `supabase/`, `.env.example`, `playwright.config.ts`; 914 linhas) e o resto testes, *fixtures*, documentação e capturas. `package.json` e `package-lock.json` **não mudaram** desde a ronda 1.
+
+### 0.1 Método e limites
+
+- Revisão **estática** do diff completo e dos ficheiros que ele toca (`pdf-isolation/*`, `billing/webhook.ts`, `data/memory.ts`, `data/types.ts`, `env.ts`, `events.ts`, `ops/service.ts`, `documents/{context,service}.ts`, `processing/{context,executor}.ts`, `dev/payments/route.ts`, `20261206100000_retention.sql`) e dos testes que prometem cobri-los (`tests/engine/pdf-isolation.test.ts`, `tests/unit/billing-webhook.test.ts`, `tests/contract/ops.contract.ts`, `tests/unit/env.test.ts`, `tests/e2e/qa-t04-hostile-pdf.spec.ts`, `fixtures/abuse.ts`).
+- Re-verificação de cada SEC aberto na ronda 1: um ficheiro que não aparece no diff está, por construção, na mesma situação da ronda 1.
+- Repeti `npm audit` (produção e total) e a deteção de segredos no código, no histórico e no diff. Consultei duas fontes externas (limites das *functions* da Vercel; estado do suporte a `worker_threads` no Turbopack), tratadas como dados.
+- **Não** compilei, não arranquei servidores nem corri testes (a QA está a corrê-los) e **não editei código**. **Não** corri `/security-review` nem `/code-review`: as ≈ 900 linhas de produto do diff foram lidas por inteiro à mão; a QA mantém o pedido do playbook de correr as duas *skills* no fecho.
+- O que depende de execução está marcado «por confirmar» e listado em 0.5.
+
+### 0.2 Veredicto
+
+**Sem P0, sem P1 e sem P2 abertos.** As três correções pedidas na ronda 1 estão feitas e, lidas contra o código, fecham o caminho de exploração descrito:
+
+- **SEC-01** (pagamento tardio): o evento `checkout.session.async_payment_succeeded` entra na mesma função que o `checkout.session.completed`; não pode conceder duas vezes em nenhuma ordem (a compra é única por pagamento e o lote por compra).
+- **SEC-02** (retenção de `trial_grants`): a manutenção apaga, de hora a hora, os registos de contas eliminadas com mais de 12 meses; o texto da política (pt e en) coincide com o comportamento.
+- **SEC-03** (PDF hostil): todo o pdf.js do servidor corre agora num *worker thread* que se termina ao fim de um prazo duro e de um teto de memória observado de fora; em produção, `PDF_ISOLATION=inline` recusa o arranque.
+
+Restam 13 P3 (9 da ronda 1 sem alteração e 4 novos, SEC-13 a SEC-16, três deles resíduos dos P2 fechados) e duas verificações por execução. **A V-01 é a única que pode reabrir uma gravidade alta:** se o *worker* não arrancar no *build* de produção ou na Vercel, nenhum PDF pode ser carregado nem medido (falha fechada, sem exposição de dados, mas as histórias US-02 e US-04 ficam inutilizáveis, o que seria P1).
+
+| Severidade | Quantidade | IDs |
+|---|---|---|
+| P0 | 0 | — |
+| P1 | 0 | — (V-01 por confirmar: P1 se falhar) |
+| P2 | 0 | — (SEC-01, SEC-02 e SEC-03 fechados) |
+| P3 | 13 | SEC-04 a SEC-12 (ronda 1, sem alteração) · SEC-13 a SEC-16 (ronda 2) |
+
+**Sobre a reclassificação do resto do SEC-02 (hash sem sal) para P3 (SEC-14):** a gravidade P2 da ronda 1 assentava no incumprimento do prazo prometido («a política promete 12 meses; o código não cumpre»). O reforço do *hash* era, no texto da própria ronda 1, a parte «opcional e melhor» da correção, e a política só promete «impressão digital (hash)». Não é uma baixa de gravidade para passar o portão: é separar duas coisas que a ronda 1 juntou.
+
+### 0.3 Estado dos achados da ronda 1
+
+| ID | Ronda 1 | Estado na ronda 2 | Evidência |
+|---|---|---|---|
+| SEC-01 | P2 | **Fechado (estático).** Resíduo operacional em **SEC-13** (P3) | `billing/webhook.ts:68-76` (`HANDLED_EVENT_TYPES` com os dois tipos novos), `:193-200` (sem concessão se `payment_status !== "paid"`), `:440-444` (`async_payment_succeeded` → `onCheckoutCompleted`; `async_payment_failed` → só *log*); `recordPurchase` com `stripeRef = payment_intent ?? session.id` e `on conflict (stripe_ref) do nothing` (`20261203100000_billing.sql:146`); `reconcile-stripe` usa a mesma lista (`ops/reconcile.ts:28`); `tests/unit/billing-webhook.test.ts`, bloco «D-001» (8 testes: `unpaid` não concede; confirmação concede uma vez, com 90 dias a contar da confirmação; duplicada; confirmação antes do checkout; falha; conta apagada; objeto inválido; lista de tipos) |
+| SEC-02 | P2 | **Retenção fechada (estático).** O *hash* sem sal passa a **SEC-14** (P3) | `20261206100000_retention.sql` (mesma assinatura de `purge_counters(timestamptz)`, `security definer`, `search_path = ''`, `EXECUTE` só para `service_role`; apaga `user_id is null and created_at < p_now - interval '12 months'`); espelho em `data/memory.ts:135-148` (`monthsBefore`, também `<` estrito); `ops/service.ts` soma `trialGrants`; contrato `tests/contract/ops.contract.ts` («a trial fingerprint») corre em memória, em SQL no PGlite e em Postgres real (`tests/contract/{memory,sql}.test.ts`, `tests/pg/contract.test.ts`) com os limites exatos (no dia 12 meses fica; 1 ms depois vai; conta viva nunca; recente de outra conta eliminada fica); política `src/content/legal/{pt,en}/privacy.md` (linhas 28 e 78) já diz «até 12 meses depois da data em que a avaliação foi concedida» |
+| SEC-03 | P2 | **Fechado na forma (estático); falta confirmação por execução (V-01).** Resíduos em **SEC-15** (P3) | `pdf-isolation/{index,worker,protocol,context}.ts`; `documents/context.ts` e `processing/context.ts` passam `getPdfIsolation()` ao serviço e ao executor; todos os outros pontos de entrada do pdf.js no servidor foram enumerados (`grep openPdf|analyzeSheet|inspectPdf`): só `scripts/` (operador, ficheiros próprios) ficam fora do isolamento; `env.ts:137-147, 247-249` (limites com mínimo e máximo, `PDF_INSPECT_SECONDS ≤ 55 < maxDuration 60` do `finalize`, `PROCESSING_BUDGET_SECONDS ≤ 280` + 10 s de folga `< 300` do `process`; `inline` recusado em produção); `fixtures/abuse.ts` e `tests/engine/pdf-isolation.test.ts` (a bomba de formulários, a bomba de texto, o teto de memória, o ciclo de páginas, a tabela `xref` de 5 milhões de linhas, 3000 formulários encaixados, o `event loop` medido com um temporizador de 50 ms) e `tests/e2e/qa-t04-hostile-pdf.spec.ts` (servidor de produção, `/api/health` a responder < 3 s e saldo intacto) |
+| SEC-04 a SEC-12 | P3 | **Sem alteração.** Nenhum dos ficheiros em causa foi tocado (`http.ts`, `auth/service.ts`, `auth/supabase.ts`, `csp.ts`, `billing/handlers.ts`, `waitlist/*`, migrações `…150000` a `…205100000`); nenhuma migração nova revoga os *grants* de escrita (SEC-04) | `git diff --stat 0e33e30..7dae602 -- src supabase` |
+
+Notas sobre os itens sem alteração, à luz do código novo:
+
+- **SEC-12.1** ganha uma consequência: a recusa de `PDF_ISOLATION=inline` está *depois* de `if (override) return problems` (`env.ts:244-249`), por isso um *preview* com `ALLOW_TEST_ADAPTERS=true` posto por engano passa também a ler PDFs na *thread* do pedido. Mesma correção (recusar o *override* sempre que `VERCEL_ENV` esteja definido).
+- A rota de teste nova `reset_founder_slots` (`api/dev/payments/route.ts:53, 97-102`) está atrás de `devRoutesEnabled` (os cinco adaptadores de teste) e só atua na memória: sem risco novo em produção, e o mesmo de SEC-12.1 num *preview* mal configurado.
+- A janela de eventos em memória de 50 000 (`events.ts`, `TEST_MODE_EVENT_WINDOW`) só existe com `devRoutesEnabled`; em produção mantém-se o *buffer* pequeno.
+- SEC-09 (sem teto de armazenamento) ganha um pormenor: um URL de carregamento assinado vale 2 h (`storage/supabase.ts`, constante `SUPABASE_UPLOAD_URL_SECONDS`) e, depois de `reject()` ou `abortUpload()` apagarem o objeto (`documents/service.ts`, `reject` e `discardObject`), o caminho fica livre: um novo `PUT` ao mesmo URL cria um objeto sem linha na base de dados, que nenhuma manutenção varre (só a eliminação do projeto ou da conta o faz). O `upsert` do URL assinado **não** foi confirmado (depende da definição do *token* no Storage da Supabase): confirmar na tarefa E com um segundo `PUT` ao mesmo URL (esperado: 409 e, depois de apagado, aceite). Continua P3, no mesmo teto de armazenamento por conta.
+
+### 0.4 Código novo: o que foi verificado e está bem
+
+| Área | Resultado | Evidência |
+|---|---|---|
+| Fronteira do *worker* | **Pass (estático)** | só dados simples atravessam (`pdf-isolation/protocol.ts`); os *bytes* são copiados e transferidos (`index.ts`, `job.bytes.slice()` e `postMessage(…, [bytes.buffer])`), o chamador mantém os seus (teste «leaves the caller's bytes alone»); o relógio `now` (função) é removido antes de enviar; erros do motor atravessam só como código (`worker.ts:failure`), qualquer outro é `internal` e o texto (≤ 300 caracteres) só vai para o `Error` local, nunca para o utilizador nem para o *logger* (`guarded` regista só `check`, `error_code`, `duration_ms`) |
+| Falha fechada | **Pass (estático)** | prazo, memória ou saída inesperada do *worker* terminam o trabalho com erro (`finish` uma só vez, `terminate()` sempre); no carregamento (`inspect`) um *worker* parado vira `{ ok:false, reason:"type" }`, o ficheiro é rejeitado e o objeto apagado; no processamento a folha falha **sem custo** (livro-razão) e o erro tem o código do motor (`timeout`, `too_many_vertices`) |
+| Limites configuráveis | **Pass** | `PDF_INSPECT_SECONDS` 1–55, `PROCESSING_BUDGET_SECONDS` 5–280, `PDF_MEMORY_MB` 256–8192, `PDF_ISOLATION` só `worker`/`inline`; `tests/unit/env.test.ts` cobre os limites e a recusa em produção |
+| Opções do pdf.js no *worker* | **Pass** | o *worker* corre o mesmo `inspectPdf`/`analyzeSheet`, logo as mesmas `DOCUMENT_OPTIONS` (`enableXfa:false`, sem fontes do sistema, `useWorkerFetch:false`, `maxImageSize`); nenhuma rota de rede nova; sem dependências novas |
+| Concessão de pagamentos | **Pass (estático)** | só com evento assinado e `payment_status === "paid"`; a identidade vem dos metadados que o servidor pôs (`checkoutMetadata`), validados com zod; conta apagada → `ErasedAccount` → `ignored`, sem repetição; o evento `unpaid` é reconhecido (a reclamação do `event.id` fica) e a confirmação, que é outro `event.id`, concede |
+| Migração de retenção | **Pass (estático)** | `create or replace` com a **mesma** assinatura (não cria sobrecarga); preserva os dois `delete` anteriores; termina com `revoke … from public, anon, authenticated` e `grant … to service_role` |
+| Retenção em memória/SQL | **Pass** | mesma regra (`<` estrito, 12 meses de calendário, UTC); `delete_account` já põe `trial_grants.user_id` a `null` (`20261204100000_account.sql`, FK `on delete set null`) |
+| Dependências (D-01) | **Pass** | `npm audit --omit=dev --audit-level=high` → `found 0 vulnerabilities`, exit 0; `npm audit --json` → 0 em tudo (prod 44, dev 152, opcionais 137); `package*.json` iguais à ronda 1 |
+| Segredos (S-01 a S-03) | **Pass** | `git ls-files` só tem `.env.example`, sem valores (`grep '^[A-Z_]+=.+'` vazio); `git grep` com os padrões da *checklist* só dá o literal de teste `sk_live_abcdefghijklmnop12345`; o histórico só tem os prefixos documentados (`sk_live_`, `sk_live_x`) em testes e comentários; o diff novo não acrescenta nenhum JWT nem `service_role` |
+| Inalterados e re-lidos | **Pass** | autenticação (`auth/service.ts`, `handlers.ts`: a ligação do email usa `site.url`, nunca o `Host`); `isSameOrigin`; apagar conta exige o email escrito (`account/handlers.ts`); nomes de ficheiros de descarga ASCII por `slugOf`; `hasCronSecret` em tempo constante; *buckets* privados, 50 MiB e `application/pdf` (`init.sql:427-429`); normalização de email com `+tag` e pontos do Gmail (`normalize_email`) |
+
+### 0.5 Novos achados (P3)
+
+#### SEC-13 · P3 · O fecho operacional do SEC-01 ainda não está escrito em lado nenhum que o fundador siga
+
+- **Evidência:** `HUMAN_TASKS.md` não tem a tarefa A (Stripe): `grep -i "webhook\|async_payment"` não devolve nada; `docs/05-build.md:581` pede ao orquestrador que acrescente os dois eventos ao passo (3) da tarefa A e `docs/05-build.md:792` mantém «só cartão» como recomendação; `docs/02-business.md:71` e `docs/04-architecture.md:357` ainda listam 9 eventos; só o `.env.example` (linhas 81-89) diz 11.
+- **Caminho:** o fundador ativa Multibanco ou débito SEPA e cria o *endpoint* do *webhook* com os 9 eventos de `docs/02-business.md`; o Stripe nunca entrega `checkout.session.async_payment_succeeded` e volta a acontecer exatamente o SEC-01 (pago, sem folhas, sem alerta). O `reconcile-stripe` repõe-no, mas só quando alguém o corre.
+- **Impacto:** dinheiro cobrado sem direito entregue, só com métodos tardios ativos. Código correto, processo por fechar.
+- **Correção:** na tarefa A (criada pelo `launch`), pedir **os 11 eventos** (copiar de `HANDLED_EVENT_TYPES`) e «deixa só cartões ativos»; atualizar as duas passagens dos documentos; acrescentar uma linha à `launch-readiness` («o *endpoint* do *webhook* subscreve todos os tipos de `HANDLED_EVENT_TYPES`»); correr o `reconcile-stripe` (modo de leitura) na primeira semana.
+- **Dono:** orquestrador/`devops-engineer` (documentos e tarefa do fundador). **Estado:** aberto.
+
+#### SEC-14 · P3 · O *hash* do email em `trial_grants` é um SHA-256 sem sal (resto do SEC-02)
+
+- **Evidência:** `20261128150000_init.sql:262` e `:736` (`encode(sha256(convert_to(normalize_email(p_email),'UTF8')),'hex')`); os contadores já usam `hmacRef` com `HASH_SALT` (`core/hash.ts`, `auth/service.ts`), os registos de avaliação não.
+- **Caminho:** quem consiga ler a tabela (cópia de segurança, `service_role` comprometida) testa um dicionário de emails de empresas portuguesas e sabe quem já teve conta, até 12 meses depois de a eliminar. A tabela só é legível por `service_role`.
+- **Impacto:** baixo; a minimização é pior do que o texto «impressão digital (hash) … sem o endereço» sugere a um leitor atento, mas a política não promete um *hash* com chave.
+- **Correção (a decidir pelo `architect` e pelo `legal`):** HMAC com um segredo próprio, calculado no servidor e passado a `grant_trial` (`p_email_hash`); as linhas antigas não se podem re-calcular sem o email, por isso a mudança só vale para concessões novas (ou aceitar o risco e deixar a redação como está). Não bloqueia o G2.
+- **Estado:** aberto, risco aceitável com justificação escrita.
+
+#### SEC-15 · P3 · Isolamento de PDF: capacidade, justiça e paragem por memória (resíduos do SEC-03)
+
+O isolamento fecha o caso grave (uma só conta congelar o servidor para todos). Fica por limitar o que uma conta hostil ainda consegue fazer **dentro** do isolamento. Nada disto foi medido: é leitura de código mais os limites publicados da plataforma (por omissão **2 GB e 1 vCPU** em Hobby e Pro; Pro pode subir para 4 GB e 2 vCPU: https://vercel.com/docs/functions/limitations, consultado a 2026-11-28).
+
+- **(a) Memória.** `MAX_WORKERS = 4` (`pdf-isolation/context.ts:9`) e `maxOldGenerationSizeMb = PDF_MEMORY_MB = 1536` por *worker* (`index.ts:172-176`) somam 6 GB de teto de *heap* numa função de 2 GB; o que realmente protege é o vigia de RSS (`index.ts:150-165`, de 250 ms em 250 ms), que só pára **um** trabalho de cada vez, o mais antigo, e fica calmo 1,5 s (`CALM_AFTER_STOP_MS`). A taxa de alocação com 1 vCPU é limitada pelo CPU (o que atenua), mas a função ainda tem de aguentar 3 ou 4 bombas simultâneas. Cada *worker* também carrega o pdf.js de novo (custo de base por *thread* **por medir**).
+- **(b) Dano colateral.** O critério «o mais antigo» pode parar a folha legítima de outro cliente quando uma bomba mais recente faz o processo passar o teto: a folha falha sem custo (US-04 critério 4) mas o cliente vê «falhou». O teste «a stopped job does not take a healthy one with it» só cobre o caso em que o trabalho saudável começa **depois** da bomba.
+- **(c) Fila sem limite, sem prazo, sem justiça.** `acquire` (`index.ts:84-96`) aceita qualquer número de esperas, sem tempo-limite e sem quota por utilizador. O limite de 30 carregamentos/hora conta chamadas, não concorrência, e duas chamadas simultâneas de `finalize` ao mesmo documento correm ambas o `inspect` (a verificação `status === "ready"` precede o trabalho, `documents/service.ts`). Uma conta pode assim ocupar os 4 lugares durante até 20 s cada, e os `finalize` dos outros esperam até ao `maxDuration` de 60 s (504); os documentos ficam `pending_upload` e a manutenção apaga-os aos 10 min.
+- **(d) CPU.** Com 1 vCPU, *threads* a 100 % partilham o processador com a *thread* do pedido: o `event loop` atrasa-se, não congela. O teste e2e que exige `/api/health` < 3 s prova «não congela» na máquina de teste, não a latência com 1 vCPU.
+- **(e) Vigia por pacote de rota.** `getPdfIsolation()` guarda a instância num módulo (`context.ts`, `cached`); se os pacotes de rota não partilham o módulo (o próprio executor documenta isso e só partilha os lugares por `Symbol.for`), há um vigia, um `running` e um `calmUntil` por pacote: dois vigias podem reagir ao mesmo pico e parar um trabalho cada.
+- **(f) Endurecimento barato.** O *worker* herda `process.env` inteiro (chave de serviço, Stripe, `CRON_SECRET`, `HASH_SALT`). Uma *thread* não é um *sandbox*: um defeito de corrupção de memória no pdf.js ainda chega ao processo. Passar `env: {}` ao `new Worker` (confirmar que `@/lib/engine` não lê variáveis) reduz o que um *bug* de JavaScript pode ler; manter `pdfjs-dist` exato e o teste de contrato que procura `eval(` e `new Function(`.
+- **Correção (a mais pequena):** (1) `inspect` com no máximo 2 lugares e 1 por utilizador (`owner` no trabalho), fila com teto (p. ex. 8) e espera máxima (p. ex. 10 s) que responde 503 com `Retry-After`; (2) parar todos os trabalhos cujo crescimento de RSS desde o arranque seja ≥ `MIN_GROWTH_MB`, não só o mais antigo, e acrescentar um teste «bomba mais recente + folha normal mais antiga»; (3) *single-flight* no `finalize` (passar o documento a «a inspecionar» antes de ler); (4) `env: {}`; (5) subir a gravidade a P2 se o teste abaixo mostrar morte do processo por memória ou um intervalo do `event loop` > 5 s.
+- **Teste de regressão (V-02):** num contentor `--cpus=1 --memory=2g` com o *build* de produção, 4 `finalize` simultâneos de `textBomb(22)` da mesma conta + um carregamento normal de outra conta: RSS máximo < 1,9 GB, o carregamento normal acaba em < 25 s e `/api/health` responde sempre em < 2 s.
+
+#### SEC-16 · P3 · Lista de espera e levantamento registam por `console.error` com o objeto de erro (corrige a conclusão «Logs sem PII: Pass» da ronda 1)
+
+- **Evidência:** `waitlist/handler.ts:22` e `:80`, `withdrawal/handler.ts:21-22` e `adapters.ts` (`logError(… ack.error.message)`): `console.error(message, error)` fora do `core/logger` (que só deixa passar uma lista de campos) e fora do filtro do Sentry (`ops/scrub.ts`); `WaitlistAdapterError.message` leva o texto devolvido pelo Resend.
+- **Caminho:** quando o Resend falha, o texto e a *stack* do erro vão para os *logs* da Vercel sem filtro. Não observei o endereço dentro desse texto; um fornecedor pode reproduzi-lo. A lista de espera é pública e anónima; o levantamento está desligado (`sellsToConsumers: false`, `config/site.ts:214`).
+- **Correção:** usar `logger.error("waitlist_adapter_failed", { route, error_code: errorCode(error) })` (e o equivalente no levantamento) e um teste que força um erro cuja mensagem contém um email e verifica que não sai nas linhas de *log*.
+- **Estado:** aberto.
+
+### 0.6 Verificações por execução (para a QA e para o `launch`)
+
+| ID | Verificação | Porque | Bloqueia |
+|---|---|---|---|
+| **V-01** | O *worker* arranca no **build de produção** (`next start`) **e** numa *preview* da Vercel: `qa-t04-hostile-pdf.spec.ts` e um carregamento + processamento normais passam com `PDF_ISOLATION` por definir (= `worker`); numa *preview*, carregar e processar o PDF de exemplo; confirmar que o pacote do *worker* existe em `.next/server` | `pdf-isolation/index.ts:171` usa `new Worker(new URL("./worker.ts", import.meta.url))`. A semântica de `worker_threads` no Turbopack teve regressões na série 16 (um *commit* «Fix Turbopack worker_threads URL resolution (#93432)» diz que o padrão funcionava na 16.1.7 e partiu na 16.2.4 e na 16.3.0-canary.8; **não verifiquei** se a correção está na 16.4.6 deste produto) e há um *issue* sobre alojamento fora da Vercel (https://github.com/vercel/next.js/issues/86099); fontes e datas: pesquisa de 2026-11-28, não confirmadas contra o código do Next. O teste unitário usa um carregador de TypeScript, por isso **não** prova o caminho de produção | **Sim: lançamento** (P1 se falhar). **Ronda de correção 2: a parte local está feita e ficou em teste (0.9); resta o *smoke* na *preview* da Vercel** |
+| V-02 | Teste de capacidade do SEC-15 num contentor de 1 vCPU / 2 GB | ver SEC-15 | Não (sobe a P2 se falhar) |
+| V-03 | A migração `20261206100000_retention.sql` é aplicada **antes** do código novo | `purgedCountersSchema` passou a exigir `trial_grants` (`data/types.ts`): com o código novo e a função antiga, o passo `counters` da manutenção (de hora a hora) falha e a rota devolve 500 até a migração entrar; os outros passos correm na mesma (`maintenance.ts`, `step`). Pôr a ordem no *runbook* de implantação | Não |
+| V-04 | Segundo `PUT` ao mesmo URL de carregamento assinado (tarefa E) | SEC-09, pormenor de 0.3 | Não |
+
+Já confirmado por execução pela QA na ronda 1 e **não repetido** aqui: cabeçalhos e CORS, ciclos de 60 pedidos (429), 401/302/403 por rota, `?next=` externo, corpus de entradas hostis, `grep` do *bundle* sem segredos (`docs/06-qa-report.md` §8).
+
+### 0.7 Checklist de segurança: itens cujo estado mudou
+
+| ID | Ronda 1 | Ronda 2 |
+|---|---|---|
+| I-05 (limites de ficheiros, tempo e memória) | P (parcial) | **P\*** (isolamento e prazo duro; confirmar V-01; SEC-09, SEC-10 abertos) |
+| W-01 (webhook) | P\* | **P\*** (SEC-01 fechado; SEC-13 no processo) |
+| P-01 / P-03 (dados e retenção) | P (parcial) / P\* | **P** / **P\*** (retenção fechada; SEC-14 resta) |
+| P-02 (sem PII nos *logs*) | P | **F (P3)**: SEC-16 |
+| S-06 (adaptadores de teste em produção) | P\* | P\* (SEC-12.1 aberto; vale também para `PDF_ISOLATION`) |
+| D-01 a D-04 | P | P (iguais; `npm audit` repetido: 0) |
+| T-04 (PDF hostil, §5) | Parcial | **Mitigada (estático)**, a confirmar V-01 e V-02 |
+| T-13 (pagamento tardio) | Mitigada com SEC-01 | **Mitigada**; SEC-13 |
+
+Todos os restantes itens e ameaças mantêm o estado das secções 4 e 5.
+
+### 0.8 Notas de integridade da ronda 2
+
+- Nenhum conteúdo obtido na rede (documentação da Vercel, resultados de pesquisa) continha pedidos dirigidos a este trabalho; foram lidos como dados e só serviram para os dois factos citados.
+- Não corri nenhuma ferramenta que escreva no repositório além deste ficheiro e do registo de lições; não toquei em código, testes, migrações nem em `HUMAN_TASKS.md` (o SEC-13 é para o orquestrador).
+
+### 0.9 Ronda de correção 2 (construtor): V-01 verificada por execução
+
+> Escrito por quem corrigiu (`fullstack-engineer`, 2026-11-29): **o auditor e a QA fecham, não eu.** Árvore: `7dae602` mais as alterações por consolidar em `products/civil-pt/app`. Next 16.4.6 (Turbopack), Node v22.23.5, `PDF_ISOLATION` **por definir** em todas as execuções abaixo (= `worker`, o único valor que a produção aceita).
+
+**Resultado.** No *build* de produção do Next 16.4.6 o *worker* de PDF é emitido, é enviado com cada função que o pode arrancar e arranca só com esses ficheiros. **Não reproduzi a regressão do Turbopack** que a pesquisa de 2026-11-28 fazia temer (o *commit* #93432 e o *issue* #86099 não foram relidos; a prova aqui é empírica, sobre o *build* deste produto). O que nenhum teste local prova é o *runtime* da Vercel (secção «Fica por provar»).
+
+| # | Verificação | Como | Resultado |
+|---|---|---|---|
+| 1 | O *chunk* do *worker* existe em `.next/server` | `npm run verify:build` | **2 *chunks***: `.next/server/chunks/[worker thread]-src_lib_pdf-isolation_worker_ts_13k1dmb8epu96._.js` (rotas) e `.next/server/chunks/ssr/[worker thread]-src_lib_pdf-isolation_worker_ts_1ad_c0f589qgu._.js` (páginas; o Turbopack gera um por camada) |
+| 2 | Como o *bundle* o arranca | leitura do código gerado (`[root-of-the-server]__…js`) | `new Worker(__dirname + "/[worker thread]-….js", { resourceLimits, workerData: { __turbopack_globals__ } })`: o caminho é relativo à pasta do próprio *chunk*; não há `import.meta.url` nem TypeScript em tempo de execução. O `new URL("./worker.ts", import.meta.url)` do `index.ts` é reescrito pelo *bundler* |
+| 3 | Cada função que o pode arrancar leva-o no rasto de ficheiros | `.next/server/**/*.nft.json`, a lista que o Next escreve para a plataforma montar cada função (a documentação do Next diz que a plataforma, por exemplo a Vercel, lê estes ficheiros: https://nextjs.org/docs/app/api-reference/config/next-config-js/output, lido em 2026-11-29) | **32 funções** referem o *worker* e **as 32 listam-no** (inclui `api/documents/[id]/finalize`, `api/sheets/[id]/process`, `api/internal/process-queue`). Os *chunks* de que ele depende, o *runtime* do Turbopack e o pacote `pdfjs-dist` também estão no rasto |
+| 4 | Arranca só com os ficheiros do rasto | `runWorkerFromTracedFiles`: copia os ficheiros do rasto de uma função para uma pasta vazia fora do projeto (`/tmp`), com `NODE_ENV=production`, e arranca o *worker* com `fixtures/vector-a2.pdf` (`inspect` e `analyze`) | ✅ nas 3 funções que leem PDF e numa página (a que usa o *chunk* `ssr/`), em ≈ 3 s no total |
+| 5 | O teste pode falhar | o mesmo, deixando de fora um ficheiro do rasto | ✅ 3 de 3 apanhadas: sem o *chunk* do *worker* → `Cannot find module`; sem um *chunk* de que ele depende → `ChunkLoadError`; sem `pdfjs-dist` → `Cannot find package 'pdfjs-dist-…'`. Também apanhados o *runtime* do Turbopack em falta e a ligação simbólica de `pdfjs-dist` em falta |
+| 6 | Servidor mínimo, como o que a Vercel monta | cópia do projeto em `$SCRATCH` com `output: "standalone"` (só nessa cópia, `next.config.ts` do produto intacto), pasta de saída **movida para fora da árvore do projeto** (88 MB, 13 pacotes em `node_modules`, só os do rasto), `node server.js` com a configuração do e2e | `qa-t04-hostile-pdf` (2), `us-02-projects-upload` (14), `us-04-processing` (6) e `qa-v01-worker-build` (4): **26/26**. No *log*: 2 × `pdf_worker_stopped` (`inspect`, `timeout`, 8002 ms; `analyze`, `too_many_vertices`, 23 074 ms), só com `check`, `error_code` e `duration_ms` |
+| 7 | O servidor do e2e usa mesmo o *worker* | `GET /api/dev/state?isolation` (só em modo de teste) | `{"pdfIsolation":"worker"}`, afirmado em `qa-v01-worker-build.spec.ts`: se alguém pôr `PDF_ISOLATION: "inline"` no `playwright.config.ts`, o teste falha em vez de a suite passar a provar nada |
+| 8 | Carregamento e processamento normais no `next start` | `qa-v01-worker-build.spec.ts` (entra, cria projeto, carrega `plan(1)`, processa) e `us-02`, `us-04` | ✅ «Pronta», «3 grupos · 3 elementos» |
+
+**Testes de regressão** (ficam na suite): `tests/e2e/qa-v01-worker-build.spec.ts` (4 testes: *chunk* e rasto; arranque a partir do rasto; o teste falha sem os ficheiros; carregamento e processamento normais com o modo `worker` confirmado) e `npm run verify:build`, agora dentro de `npm run check` logo a seguir ao `next build`: um *build* em que o *worker* deixe de ser emitido, de ser listado no rasto de uma função ou de arrancar com esses ficheiros **falha o `check`**. Código: `tests/support/worker-build.ts`, `scripts/verify-worker-build.mts`.
+
+**Fica por provar (só no `launch`, com a conta e o *token* da Vercel do fundador; nenhuma sessão da fábrica os tem):**
+
+1. Pôr uma *preview* no ar (`vercel deploy`, sem `--prod`) com Supabase, armazenamento e email reais de teste, **sem** definir `PDF_ISOLATION`.
+2. Entrar com um email real, criar um projeto, carregar `app/fixtures/vector-a2.pdf`, escolher a escala 1:100 e carregar em «Processar»: a folha tem de chegar a «Pronta».
+3. Nos *logs* da função (Vercel), nenhuma linha `pdf worker crashed` nem `pdf worker exited` e nenhum `Cannot find module … [worker thread]`; `pdf_worker_stopped` só aparece com um PDF hostil. Um *chunk* em falta falharia fechado: o carregamento daria erro e nenhum dado seria exposto, mas US-02 e US-04 ficariam inutilizáveis (P1).
+4. Repetir o passo 2 com um PDF de ≈ 40 páginas, para ver a memória e o tempo do *worker* num contentor da Vercel (junta-se a V-02).
+
+## 1. Veredicto (ronda 1)
+
+> O estado atual está na secção 0. O texto abaixo é o da ronda 1, mantido como registo.
 
 **Sem P0 e sem P1.** O desenho de acesso a dados é sólido e consistente: todas as 20 tabelas têm RLS; o navegador não tem cliente Supabase nem leituras diretas; todas as funções SQL do produto são `SECURITY DEFINER`, com `search_path = ''` e `EXECUTE` só para `service_role`; cada função recebe o utilizador como argumento e trata «de outro» como «não existe»; os caminhos de armazenamento só contêm UUIDs gerados no servidor; o *webhook* verifica a assinatura sobre o corpo cru; o arranque falha com adaptadores de teste em produção. `npm audit --omit=dev` dá **0 vulnerabilidades**; não há segredos no código nem no histórico.
 
@@ -82,7 +243,7 @@ Os IDs `SEC-nn` são provisórios: a QA atribui os `D-nnn` do registo de defeito
 - **Impacto:** dinheiro cobrado sem direito entregue (reclamação e reembolso); não é um *bypass* de pagamento. Só se concretiza com métodos tardios ativos, o que a arquitetura não proíbe nem documenta.
 - **Correção (a mais pequena):** (a) em `createCheckout` fixar `payment_method_types: ["card"]` **e** acrescentar uma linha à tarefa de fundador A: «não ativar métodos de notificação tardia»; ou (b) acrescentar `checkout.session.async_payment_succeeded` a `HANDLED_EVENT_TYPES` e a `dispatch`, reutilizando `onCheckoutCompleted` com a regra `payment_status === "paid"` (a idempotência por `event.id` e por `purchase_id` já cobre a repetição) e tratar `async_payment_failed` com um *log*/e-mail ao cliente. Preferir (a) agora e (b) quando houver Multibanco.
 - **Teste de regressão:** fixture assinada `checkout.session.completed` com `payment_status:"unpaid"` seguida de `async_payment_succeeded` (e duplicada) → um só lote; `completed` `unpaid` sozinho → nenhuma folha e `outcome:"handled"`.
-- **Estado:** aberto. Fechar antes do `lancar`.
+- **Estado (ronda 1):** aberto. Fechar antes do `lancar`. **Ronda 2: fechado no código** (opção (b) escolhida: os eventos assíncronos concedem pela mesma função); resíduo de processo em SEC-13.
 
 ### SEC-02 · P2 · `trial_grants` sem purga, sem sal, contra o prazo prometido na política
 
@@ -91,7 +252,7 @@ Os IDs `SEC-nn` são provisórios: a QA atribui os `D-nnn` do registo de defeito
 - **Caminho:** a conta é apagada (US-15) e o *hash* do email fica **para sempre**: não há nenhum *job* que o apague. Um SHA-256 de um email normalizado reverte-se por dicionário (emails de empresas portuguesas são previsíveis), por isso continua a ser dado pessoal identificável de facto. A política promete 12 meses; o código não cumpre.
 - **Impacto:** incumprimento do prazo de retenção publicado (RGPD art. 5.º(1)(e)) e minimização pior do que a documentada. Não é exploração técnica; é um defeito de conformidade com data limite (a política passa a ser pública no `lancar`).
 - **Correção:** (1) acrescentar a `purge_counters` (ou a uma função própria chamada pela manutenção) `delete from public.trial_grants where user_id is null and created_at < p_now - interval '12 months'`, com teste de contrato (memória + SQL) e e2e de eliminação; (2) opcional e melhor: guardar um **HMAC** com um *pepper* (`app.trial_pepper` no PostgreSQL ou calcular o *hash* no servidor e passá-lo a `grant_trial`) em vez de SHA-256 simples; se não se fizer, manter a redação «impressão digital (hash)» que a política já usa. Pedir ao `legal` para confirmar o prazo.
-- **Estado:** aberto. Dono: `fullstack-engineer` (código) e `legal` (confirmar texto).
+- **Estado (ronda 1):** aberto. Dono: `fullstack-engineer` (código) e `legal` (confirmar texto). **Ronda 2: retenção fechada** (a parte 1 da correção); a parte 2 (HMAC) passa a SEC-14 (P3).
 
 ### SEC-03 · P2 · pdf.js no *event loop* do pedido, sem isolamento nem prazo duro (T-04)
 
@@ -101,7 +262,7 @@ Os IDs `SEC-nn` são provisórios: a QA atribui os `D-nnn` do registo de defeito
 - **Impacto:** negação de serviço parcial e custo de computação por uma conta autenticada; **não é execução de código** (pdf.js 6 já não usa `eval`; contrato testado em `tests/engine/contract.test.ts`). Não demonstrado por execução (esta ronda é estática).
 - **Correção:** (1) correr `inspectPdf` e o `analyzeSheet` num `worker_threads` com `resourceLimits` e `terminate()` ao fim de um prazo duro (p. ex. 20 s no `finalize`, 240 s no processamento), ou num processo filho; (2) até lá, dar ao `finalize` um prazo cooperativo e limitar `getTextContent` a poucas páginas para a deteção de escala; (3) `PROCESSING_MAX_ELEMENTS` baixo por omissão para contas em avaliação.
 - **Teste de regressão (para a QA, T-04):** fixtures de abuso mencionadas na arquitetura e **ainda inexistentes**: PDF truncado (já há), grafo de páginas cíclico, `xref` com milhares de entradas, 100 000 operadores num só fluxo, XObjects de formulário aninhados (≥ 50 níveis), imagem em linha enorme; medir tempo e RSS e verificar que a resposta de outro pedido simultâneo não passa de 1 s.
-- **Estado:** aberto, **por verificar por execução** (QA). Aceitável como P2 com isolamento por *worker thread* antes do `lancar`.
+- **Estado (ronda 1):** aberto, **por verificar por execução** (QA). Aceitável como P2 com isolamento por *worker thread* antes do `lancar`. **Ronda 2: isolamento por *worker thread* feito e lido por inteiro; fechado no código**, com a V-01 por confirmar e os resíduos de capacidade em SEC-15.
 
 ### SEC-04 · P3 · A API pública do Supabase contorna os limites da aplicação (se a chave `anon` for conhecida)
 
@@ -293,7 +454,7 @@ Também fica por executar nesta ronda: `/security-review` e `/code-review` sobre
 
 Quando criares o projeto Supabase (tarefa E) e a conta Stripe (tarefa A), três definições que o Claude não pode fazer por ti e que fecham achados:
 
-1. **Stripe, métodos de pagamento:** deixa só **cartões** ativos até o Claude tratar `async_payment_succeeded` (SEC-01).
+1. **Stripe, métodos de pagamento:** deixa só **cartões** ativos (SEC-01). *Ronda 2:* o código já trata `async_payment_succeeded`; se um dia ativares Multibanco ou débito SEPA, o *endpoint* do *webhook* tem de subscrever os **11 eventos** de `HANDLED_EVENT_TYPES` (SEC-13).
 2. **Supabase, Authentication:** ativa a proteção por CAPTCHA, em *Rate Limits* baixa «Verification requests» e «Sign-ups and sign-ins», confirma `otp_expiry = 600`, limita os URLs de redirecionamento a `https://<domínio>/**` (SEC-04).
 3. **Supabase, gasto:** define um limite de gasto e alertas de armazenamento (SEC-09).
 
@@ -302,3 +463,4 @@ Quando criares o projeto Supabase (tarefa E) e a conta Stripe (tarefa A), três 
 | Ronda | Data | Tipo | P0 | P1 | P2 | P3 | Notas |
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-11-28 | estática + `npm audit` | 0 | 0 | 3 | 9 | sem execução de código; pendentes os testes dinâmicos da secção 8 e `/security-review` |
+| 2 | 2026-11-28 | estática do diff `0e33e30..7dae602` + `npm audit` + segredos | 0 | 0 | 0 | 13 | SEC-01, SEC-02 e SEC-03 fechados no código; novos SEC-13 a SEC-16 (P3); pendentes V-01 (worker no build de produção e na Vercel, bloqueante) e V-02; `/security-review` e `/code-review` por correr no fecho da QA |

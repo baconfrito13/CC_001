@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { ResolvedMetadata } from "next";
 import { describe, expect, it } from "vitest";
+import { generateMetadata as legalMetadata } from "@/app/[locale]/legal/[doc]/page";
+import { generateMetadata as pricingMetadata } from "@/app/[locale]/pricing/page";
 import robots, { robotsFor } from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { config, defaultLocale, locales, site } from "@/config/site";
@@ -14,7 +17,7 @@ import {
   websiteJsonLd,
 } from "@/lib/jsonld";
 import { getPublishedLegalDocs } from "@/lib/legal";
-import { buildAlternates } from "@/lib/seo";
+import { buildAlternates, buildSocialMetadata } from "@/lib/seo";
 
 describe("sitemap", () => {
   const entries = sitemap();
@@ -165,5 +168,61 @@ describe("brand colors", () => {
     expect(() => readBrandColors(":root { --brand: #fff; }")).toThrow(
       /--brand-foreground/,
     );
+  });
+});
+
+/**
+ * D-006 (SE-30): a page below `[locale]` that sets `openGraph` or `twitter` replaces the whole
+ * object of its parent, so pricing and the legal pages were shared without a picture. The image the
+ * layout resolved (from `[locale]/opengraph-image.tsx`) has to be carried over by each page.
+ */
+describe("social metadata keeps the image of the layout", () => {
+  const image = {
+    url: `${site.url}/pt/opengraph-image?0123456789abcdef`,
+    type: "image/png",
+    width: 1200,
+    height: 630,
+    alt: "alt",
+  };
+  const parent = {
+    openGraph: { images: [image] },
+    twitter: { images: [image] },
+  } as unknown as ResolvedMetadata;
+
+  it("carries the parent's images into openGraph and twitter", () => {
+    const social = buildSocialMetadata("pt", "/pricing", "T", "D", parent);
+    expect(social.openGraph).toMatchObject({
+      url: `${site.url}/pt/pricing`,
+      images: [image],
+    });
+    expect(social.twitter).toMatchObject({
+      card: "summary_large_image",
+      images: [image],
+    });
+  });
+
+  it("adds no images key when the parent has none (the home page, where the file lives)", () => {
+    const social = buildSocialMetadata("pt", "", "T", "D");
+    expect(social.openGraph).not.toHaveProperty("images");
+    expect(social.twitter).not.toHaveProperty("images");
+  });
+
+  it("is used by the pricing page and by every published legal page, in both locales", async () => {
+    for (const locale of locales) {
+      const params = Promise.resolve({ locale });
+      const pricing = await pricingMetadata({ params }, Promise.resolve(parent));
+      expect(pricing.openGraph).toMatchObject({ images: [image] });
+      expect(pricing.twitter).toMatchObject({ images: [image] });
+      for (const doc of getPublishedLegalDocs()) {
+        const meta = await legalMetadata(
+          { params: Promise.resolve({ locale, doc }) },
+          Promise.resolve(parent),
+        );
+        expect(meta.openGraph, `${locale}/legal/${doc}`).toMatchObject({
+          images: [image],
+        });
+        expect(meta.twitter, `${locale}/legal/${doc}`).toMatchObject({ images: [image] });
+      }
+    }
   });
 });

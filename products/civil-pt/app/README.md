@@ -20,7 +20,7 @@ npm run dev                       # http://localhost:3000
 ## Checks
 
 ```bash
-npm run check                                                  # lint + typecheck + unit tests + production build
+npm run check                                                  # lint + typecheck + unit tests + production build + verify:build
 CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e       # Playwright + axe against a production build on :3100
 npm run brand:apply -- ../brand/tokens.json                    # regenerate src/app/tokens.css from the brand tokens
 ```
@@ -32,6 +32,7 @@ Leave `CHROMIUM_PATH` unset where Playwright's own Chromium is installed (CI).
 | Command | What it proves |
 |---|---|
 | `npm test` | Unit, contract and RLS suites. No service needed: the SQL runs on PGlite (Postgres in WebAssembly). |
+| `npm run verify:build` | After `npm run build` (part of `npm run check`): the PDF worker chunk exists, every function that can start it lists it in its `.nft.json` trace, and the worker reads a sheet when started from only those traced files copied to an empty directory (V-01, SEC-03). |
 | `npm run test:pg` | The same ledger contract and a concurrency suite on a **real** Postgres 16 (`PG_TEST_URL`), where parallel connections really run in parallel (SR-02, T-06). Not part of `npm run check`. |
 | `npm run seed` | Regenerates `supabase/seed.sql` from `src/lib/data/fixtures.ts` (a test fails if it is stale). |
 | `npm run fixtures` | Regenerates the small synthetic PDF sheets in `fixtures/*.pdf` from `fixtures/sheets.ts` (a test fails if they are stale). `-- --large <dir>` also writes the 50 000 and 38 000 element sheets outside the repository. |

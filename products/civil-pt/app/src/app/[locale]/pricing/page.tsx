@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CheckoutCancelled } from "@/components/billing/CheckoutCancelled";
@@ -16,7 +16,10 @@ import { buildAlternates, buildSocialMetadata } from "@/lib/seo";
 
 type PageParams = { params: Promise<{ locale: string }> };
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+export async function generateMetadata(
+  { params }: PageParams,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale) || !features.pricing) return {};
   const dict = getDictionary(locale);
@@ -27,7 +30,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     title: { absolute: title },
     description,
     alternates: buildAlternates(locale, "/pricing"),
-    ...buildSocialMetadata(locale, "/pricing", title, description),
+    ...buildSocialMetadata(locale, "/pricing", title, description, await parent),
   };
 }
 

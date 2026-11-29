@@ -84,6 +84,51 @@ test.describe("SEO and metadata routes", () => {
     expect(icon.headers()["content-type"]).toContain("svg");
   });
 
+  /**
+   * D-006 (SE-30): `openGraph` set by pricing and the legal pages used to replace the layout's whole
+   * object, so those pages were shared without a picture. Every page the sitemap offers to search
+   * engines must carry exactly one Open Graph and one Twitter image, absolute, in its own locale,
+   * and the image must render.
+   */
+  test("every page in the sitemap has an Open Graph and a Twitter image that render", async ({
+    page,
+    request,
+  }) => {
+    const xml = await (await request.get("/sitemap.xml")).text();
+    const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1] ?? "");
+    expect(urls.length).toBeGreaterThanOrEqual(2 * (2 + LEGAL_DOCS.length));
+    const images = new Set<string>();
+    for (const url of urls) {
+      const locale = new URL(url).pathname.split("/")[1];
+      await page.goto(url);
+      const og = page.locator('meta[property="og:image"]');
+      const twitter = page.locator('meta[name="twitter:image"]');
+      await expect(og, `og:image on ${url}`).toHaveCount(1);
+      await expect(twitter, `twitter:image on ${url}`).toHaveCount(1);
+      const content = (await og.getAttribute("content")) ?? "";
+      expect(content, `og:image on ${url}`).toMatch(
+        new RegExp(`^http://localhost:3100/${locale}/opengraph-image\\?[0-9a-f]+$`),
+      );
+      expect(await twitter.getAttribute("content")).toBe(content);
+      await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute(
+        "content",
+        "1200",
+      );
+      await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute(
+        "content",
+        "630",
+      );
+      await expect(page.locator('meta[property="og:image:alt"]')).toHaveCount(1);
+      images.add(content);
+    }
+    for (const content of images) {
+      const image = await request.get(content);
+      expect(image.status(), content).toBe(200);
+      expect(image.headers()["content-type"], content).toBe("image/png");
+      expect((await image.body()).byteLength, content).toBeGreaterThan(5_000);
+    }
+  });
+
   test("home includes structured data (Organization, WebSite, SoftwareApplication, FAQPage)", async ({
     page,
   }) => {
