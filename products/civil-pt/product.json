@@ -5,7 +5,7 @@
   "one_liner": "Mapas de quantidades a partir de plantas em PDF vetorial, com cada quantidade confirmada no desenho e rasto até à folha, para orçamentistas em Portugal",
   "idea": "criar um produto como o deste site mas adaptado ao mercado português: https://civils.ai/",
   "type": "ai-app",
-  "status": "active",
+  "status": "needs-founder",
   "phase": "launch",
   "depth": "standard",
   "depth_locked": false,
@@ -79,7 +79,10 @@
       "summary": "A fase gtm do Rastoplan (civil-pt) já tinha um plano completo de uma passagem anterior. Revi-o, fechei duas lacunas e deixei-o pronto para a"
     },
     "launch": {
-      "status": "pending"
+      "status": "in_progress",
+      "started": "2026-11-29",
+      "started_at": "2026-11-29T01:49:20Z",
+      "summary": "pronto; à espera do fundador: HT-01 Comprar rastoplan.com na Cloudflare, HT-04 Contabilista: entidade, IVA, faturas, HT-05 Dados públicos da"
     },
     "growth": {
       "status": "pending"
@@ -122,10 +125,11 @@
     "20261128T135602Z:checkpoint:brand+architecture",
     "20261128T180432Z:checkpoint:legal+gtm",
     "20261128T180432Z:checkpoint:build",
-    "20261128T180432Z:checkpoint:qa"
+    "20261128T180432Z:checkpoint:qa",
+    "20261128T180432Z:checkpoint:launch-ready"
   ],
   "metrics": {
-    "turn_output_tokens_k": 3359,
+    "turn_output_tokens_k": 3412,
     "research_tracks": 4,
     "research_tracks_failed": 0,
     "critic_fatal": 0,
@@ -143,6 +147,8 @@
     "g2_passed": true,
     "lighthouse_performance": 99,
     "lighthouse_accessibility": 100,
-    "lighthouse_seo": 100
+    "lighthouse_seo": 100,
+    "preview_deployed": false,
+    "production_live": false
   }
 }

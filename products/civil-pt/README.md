@@ -3,7 +3,7 @@
 > Mapas de quantidades (medições) a partir de plantas PDF, com IA, para empreiteiros e projetistas em Portugal
 
 <!-- factory:status:start -->
-**Estado:** 🟢 ativo · **Fase atual:** 09 Lançamento · **Profundidade:** standard · **Score G1:** 2.5 (KILL)
+**Estado:** 🟡 precisa de ti · **Fase atual:** 09 Lançamento · **Profundidade:** standard · **Score G1:** 2.5 (KILL)
 
 | # | Fase | Estado | Resumo |
 |---|---|---|---|
@@ -16,11 +16,11 @@
 | 06 | Qualidade | ✅ | G2 ok · perf 99 a11y 100 seo 100 |
 | 07 | Legal | ✅ | Fase legal do civil-pt (Rastoplan) repetida como v2: o pacote já existia (escrito antes do código) e foi auditado e reconciliado com o códig |
 | 08 | Go-to-market | ✅ | A fase gtm do Rastoplan (civil-pt) já tinha um plano completo de uma passagem anterior. Revi-o, fechei duas lacunas e deixei-o pronto para a |
-| 09 | Lançamento | ⬜ |  |
+| 09 | Lançamento | 🔄 | pronto; à espera do fundador: HT-01 Comprar rastoplan.com na Cloudflare, HT-04 Contabilista: entidade, IVA, faturas, HT-05 Dados públicos da |
 | 10 | Crescimento | ⬜ |  |
 
 **Links:** [PR](https://github.com/baconfrito13/CC_001/pull/11) · [sessão Claude](https://claude.ai/code/session_0128UXAXkUH8kQuWGsHHnBqT)
-**Tarefas do fundador:** 9 abertas, 0 feitas → [HUMAN_TASKS.md](HUMAN_TASKS.md)
+**Tarefas do fundador:** 21 abertas, 0 feitas → [HUMAN_TASKS.md](HUMAN_TASKS.md)
 _Atualizado: 2026-11-29_
 <!-- factory:status:end -->
 
