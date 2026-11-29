@@ -64,7 +64,17 @@ const DEFAULT_ANALYZE_BUDGET_MS = 240_000;
  * opposed to the engine reporting its own limit from inside. Its `name` stays `EngineError`, so
  * the executor's mapping of errors to failure reasons treats both alike.
  */
-class WorkerStopped extends EngineError {}
+class WorkerStopped extends EngineError {
+  /** Which limit ended the thread: all three reach the user as the same failure. */
+  readonly why: StopWhy;
+
+  constructor(code: EngineErrorCode, message: string, why: StopWhy) {
+    super(code, message);
+    this.why = why;
+  }
+}
+
+type StopWhy = "deadline" | "memory_ceiling" | "heap_limit";
 
 // Route bundles each hold their own copy of this module, but the process is one: the number of
 // workers alive is counted once per process (the same device as the executor's sheet slots).
@@ -104,14 +114,18 @@ function errorOf(reply: Extract<PdfReply, { ok: false }>): Error {
   return new Error(`pdf worker failed: ${reply.message}`);
 }
 
-function stopped(code: EngineErrorCode, what: string): EngineError {
-  return new WorkerStopped(code, `The PDF worker was stopped: ${what}`);
+function stopped(code: EngineErrorCode, what: string, why: StopWhy): WorkerStopped {
+  return new WorkerStopped(code, `The PDF worker was stopped: ${what}`, why);
 }
 
 /** A thread that ran out of memory or time is ours to report; anything else is a bug. */
 function mapWorkerError(error: Error & { code?: string }): Error {
   if (error.code === "ERR_WORKER_OUT_OF_MEMORY") {
-    return stopped("too_many_vertices", "it needed more memory than a sheet may use");
+    return stopped(
+      "too_many_vertices",
+      "the thread went over its own heap limit",
+      "heap_limit",
+    );
   }
   return new Error(`pdf worker crashed: ${error.code ?? error.name}`);
 }
@@ -191,7 +205,11 @@ export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
       const stopForMemory = () =>
         finish(() =>
           reject(
-            stopped("too_many_vertices", "it needed more memory than a sheet may use"),
+            stopped(
+              "too_many_vertices",
+              "the process went over its memory ceiling",
+              "memory_ceiling",
+            ),
           ),
         );
       const entry: Running = {
@@ -201,7 +219,7 @@ export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
       running.add(entry);
       watchMemory();
       const timer = setTimeout(
-        () => finish(() => reject(stopped("timeout", "it ran out of time"))),
+        () => finish(() => reject(stopped("timeout", "it ran out of time", "deadline"))),
         deadlineMs,
       );
       worker.once("message", (reply: PdfReply) =>
@@ -225,6 +243,10 @@ export function createPdfIsolation(options: PdfIsolationOptions): PdfIsolation {
         options.log.warn("pdf_worker_stopped", {
           check: job.op,
           error_code: error.code,
+          // Out of time, over the process ceiling or over the thread's heap all end as the same
+          // failure for the user; which one it was is what an operator needs to tune the limits.
+          // One of three fixed words, so it is safe in a log line.
+          status: error.why,
           duration_ms: Date.now() - started,
         });
       }

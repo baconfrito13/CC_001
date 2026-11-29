@@ -237,6 +237,8 @@ describe("hostile PDFs end at the deadline and never block the thread that asked
     expect(result.elapsedMs).toBeLessThan(8_000);
     expect(result.longestGapMs).toBeLessThan(750);
     expect(lines.join("\n")).toContain('"check":"inspect"');
+    // The log says which limit ended the thread (here the deadline, not the memory).
+    expect(lines.join("\n")).toContain('"status":"deadline"');
   }, 30_000);
 
   it("D-003: an allocation bomb is stopped when the process passes its memory ceiling, long before its deadline", async () => {
@@ -249,9 +251,12 @@ describe("hostile PDFs end at the deadline and never block the thread that asked
       isolation.inspect(bytes(textBomb(22)), { maxPages: 40 }),
     );
     expect(result.value).toEqual({ ok: false, reason: "type" });
-    expect(result.elapsedMs).toBeLessThan(15_000);
+    // Before its own 40 s deadline; that it was the memory and not the clock is the `status` below.
+    // (10 s on CI, 20 s on a machine with every core busy: 15 s was too close to the first.)
+    expect(result.elapsedMs).toBeLessThan(30_000);
     expect(result.longestGapMs).toBeLessThan(750);
     expect(lines.join("\n")).toContain('"error_code":"too_many_vertices"');
+    expect(lines.join("\n")).toContain('"status":"memory_ceiling"');
     // The server did not follow the bomb to its gigabytes: it stays near the ceiling it was given.
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     expect(process.memoryUsage.rss() / MB).toBeLessThan(ceiling + 450);
@@ -270,11 +275,18 @@ describe("hostile PDFs end at the deadline and never block the thread that asked
   }, 60_000);
 
   it("a server whose own memory is already over the ceiling still reads normal files (only a job that makes the process grow is stopped)", async () => {
-    const { isolation } = world({ memoryMb: 16 });
+    // The ceiling is half of what this process holds right now, so it is over it by a wide margin
+    // however much memory the machine gives it. It is also the heap each thread is given, hence the
+    // floor: a ceiling so small that the thread itself cannot load pdf.js would test the heap limit,
+    // which is what the previous test above is for (it failed on CI with a ceiling of 16 MB).
+    const ceiling = Math.max(64, Math.floor(process.memoryUsage.rss() / MB / 2));
+    const { isolation, lines } = world({ memoryMb: ceiling });
     const normal = await isolation.inspect(vectorA2(), { maxPages: 40 });
-    expect(normal).toMatchObject({ ok: true });
+    expect(normal, `ceiling ${ceiling} MB; ${lines.join("\n")}`).toMatchObject({
+      ok: true,
+    });
     const sheet = await isolation.analyze(vectorA2(), { pageNo: 1, scaleRatio: 100 });
-    expect(sheet.outcome).toBe("ready");
+    expect(sheet.outcome, lines.join("\n")).toBe("ready");
   });
 
   it("a stopped job does not take a healthy one with it: only the job running longest is stopped", async () => {
@@ -312,11 +324,13 @@ describe("hostile PDFs end at the deadline and never block the thread that asked
   );
 
   it("after the stopped jobs the same server still reads a normal file at once", async () => {
-    const { isolation } = world({ inspectDeadlineMs: 1_000 });
+    // The deadline is the bomb's: it must be short for the test to be quick, but the normal file
+    // after it also starts a cold thread, which on a busy machine takes more than a second.
+    const { isolation, lines } = world({ inspectDeadlineMs: 3_000 });
     await isolation.inspect(bytes(textBomb(22)), { maxPages: 40 });
     const started = performance.now();
     const normal = await isolation.inspect(vectorA2(), { maxPages: 40 });
-    expect(normal).toMatchObject({ ok: true });
+    expect(normal, lines.join("\n")).toMatchObject({ ok: true });
     expect(performance.now() - started).toBeLessThan(5_000);
   }, 30_000);
 });
