@@ -19,7 +19,9 @@
       "summary": "web-static, ideia concreta, depth standard"
     },
     "research": {
-      "status": "pending"
+      "status": "in_progress",
+      "started": "2026-12-02",
+      "started_at": "2026-12-02T07:44:20Z"
     },
     "strategy": {
       "status": "pending"

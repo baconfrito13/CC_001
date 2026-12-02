@@ -1,0 +1,20 @@
+# Lessons — Folha Cinzenta
+
+Written with `python3 factory/scripts/factory.py lesson` (keep the format): one line per lesson,
+`- YYYY-MM-DD · <phase> · <kind> · <lesson>`. Kinds: mistake (what went wrong, and the fix), win
+(what worked and should be repeated), method (a reusable technique), trend (a market, tech or
+legal change, with its source), preference (what the founder wants). The weekly improvement cycle
+(`/melhorar`) folds them into `factory/LEARNINGS.md` and `factory/knowledge/`.
+
+- 2026-12-02 · research · method · Eurostat's dissemination JSON API works from cloud sessions (e.g. lfsa_egais employment by occupation, isoc_ci_ac_i internet-use activities); the value array is flattened over the 'id'/'size' dimensions, so decode positions from dimension category indexes instead of reading values by eye.
+- 2026-12-02 · research · method · Semrush public website overview pages fetched with WebFetch return monthly visits for large or popular domains but 404 for small ones, so traffic benchmarks for niche comparables need another proxy and the gap must be logged.
+- 2026-12-02 · research · mistake · Google Suggest alphabet expansion on generic seeds (e.g. 'notícias', 'tempo') returns hundreds of irrelevant long-tail terms: use concept-specific seeds, count only concept-relevant clusters, and record zero-suggestion formulations as negative evidence.
+- 2026-12-02 · research · method · For niche-concept research, query the Algolia HN API item endpoint (hn.algolia.com/api/v1/items/<id>) on a high-comment thread: it returns the full comment tree usable for competitor discovery and complaint mining when Reddit, G2 and Capterra are blocked.
+- 2026-12-02 · research · mistake · The iTunes customer-review RSS endpoint returns zero entries for every tested app and App Store web pages hide per-review stars, so plan 1-3 star mining on Trustpilot, complaint portals and forum threads instead of the App Store RSS.
+- 2026-12-02 · research · method · Cross-check a search-snippet claim about a competitor by fetching its own page or repository before profiling it, because snippets can credit a product with features (here disguise skins) that the product page does not show.
+- 2026-12-02 · research · method · For an audience track on a niche concept, count dated verbatim complaints by whether they state the actual pain or only a related preference, and score pain from the former; a corpus of text-only-site preferences does not prove a need for discretion.
+- 2026-12-02 · research · mistake · Reddit (www.reddit.com via WebFetch), Chrome Web Store pages and Product Hunt via curl often fail or return partial data, so community size and subreddit self-promotion rules come only from mirrors or press snippets: log them as class D and ask the founder to read the live sidebar rather than treating them as verified.
+- 2026-12-02 · research · trend · Only 8% of Portuguese internet users paid for online news in 2026 (10% in 2025), among the lowest payment rates of 48 markets, so ad or affiliate revenue rather than subscriptions is the realistic model for free news-adjacent products in Portugal. (source: https://www.cies.iscte-iul.pt/np4EN/4571.html)
+- 2026-12-02 · research · win · A throwaway script that fetches every candidate RSS feed and open-data API from the cloud sandbox proves source reachability in minutes: in one test 13 of 25 news feeds parsed and 9 failed (403 bot walls, 404, resets), so feed availability must be measured, never assumed.
+- 2026-12-02 · research · method · WebFetch returns empty for diariodarepublica.pt, eur-lex.europa.eu and compressed PDFs; pgdlisboa.pt mirrors Portuguese statute text readably, and a WebSearch snippet should be marked class B until the primary text is read.
+- 2026-12-02 · research · trend · Google publisher policy (replicated content) lists scraping or rewriting others' content and automatically generated content without manual review or curation as ad-policy violations, a monetization risk for feed-aggregator sites (checked 2026-12-02). (source: https://support.google.com/publisherpolicies/answer/11190248)

@@ -8,7 +8,7 @@
 | # | Fase | Estado | Resumo |
 |---|---|---|---|
 | 00 | Receção | ✅ | web-static, ideia concreta, depth standard |
-| 01 | Pesquisa | ⬜ |  |
+| 01 | Pesquisa | 🔄 |  |
 | 02 | Estratégia | ⬜ |  |
 | 03 | Marca | ⬜ |  |
 | 04 | Arquitetura | ⬜ |  |
