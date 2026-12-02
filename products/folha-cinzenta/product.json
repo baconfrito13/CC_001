@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "slug": "folha-cinzenta",
+  "name": "Folha Cinzenta",
+  "one_liner": "Notícias, economia, desporto e meteorologia num ecrã de texto simples que parece trabalho.",
+  "idea": "um website de agregação notícias de Portugal, europeias e internacionais, dados sobre economia, resultados de desportos, meteorologia e outras coisas úteis que as pessoas mais gostam de ver, mas num estilo brutalidade, sem qualquer imagem, plain text, mas bem organizado, e que pode ser aberto em qualquer computador ou telemóvel durante o trabalho, e que qualquer pessoa que olhe para o ecrã do utilizador não percebe que está a \"nao produzir\".",
+  "type": "web-static",
+  "status": "active",
+  "phase": "research",
+  "depth": "standard",
+  "depth_locked": false,
+  "phases": {
+    "intake": {
+      "status": "done",
+      "started": "2026-12-02",
+      "started_at": "2026-12-02T07:24:44Z",
+      "completed": "2026-12-02",
+      "completed_at": "2026-12-02T07:25:16Z",
+      "summary": "web-static, ideia concreta, depth standard"
+    },
+    "research": {
+      "status": "pending"
+    },
+    "strategy": {
+      "status": "pending"
+    },
+    "brand": {
+      "status": "pending"
+    },
+    "architecture": {
+      "status": "pending"
+    },
+    "build": {
+      "status": "pending"
+    },
+    "qa": {
+      "status": "pending"
+    },
+    "legal": {
+      "status": "pending"
+    },
+    "gtm": {
+      "status": "pending"
+    },
+    "launch": {
+      "status": "pending"
+    },
+    "growth": {
+      "status": "pending"
+    }
+  },
+  "decision": null,
+  "stack": {
+    "recipe": null,
+    "app_dir": "app",
+    "components": [],
+    "hosting": null,
+    "payments": null,
+    "database": null,
+    "auth": null
+  },
+  "links": {
+    "branch": "produto/folha-cinzenta",
+    "pr": null,
+    "issue": null,
+    "session": "https://claude.ai/code/session_0128UXAXg761HYr9F4KLe4A2",
+    "preview": null,
+    "production": null,
+    "domain": null,
+    "repo": null
+  },
+  "source": {
+    "channel": "claude",
+    "ref": null
+  },
+  "created": "2026-12-02",
+  "updated": "2026-12-02"
+}
