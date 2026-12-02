@@ -5,8 +5,8 @@
   "one_liner": "Notícias, economia, desporto e meteorologia num ecrã de texto simples que parece trabalho.",
   "idea": "um website de agregação notícias de Portugal, europeias e internacionais, dados sobre economia, resultados de desportos, meteorologia e outras coisas úteis que as pessoas mais gostam de ver, mas num estilo brutalidade, sem qualquer imagem, plain text, mas bem organizado, e que pode ser aberto em qualquer computador ou telemóvel durante o trabalho, e que qualquer pessoa que olhe para o ecrã do utilizador não percebe que está a \"nao produzir\".",
   "type": "web-static",
-  "status": "active",
-  "phase": "research",
+  "status": "needs-founder",
+  "phase": "strategy",
   "depth": "standard",
   "depth_locked": false,
   "phases": {
@@ -19,9 +19,12 @@
       "summary": "web-static, ideia concreta, depth standard"
     },
     "research": {
-      "status": "in_progress",
+      "status": "done",
       "started": "2026-12-02",
-      "started_at": "2026-12-02T07:44:20Z"
+      "started_at": "2026-12-02T07:44:20Z",
+      "completed": "2026-12-02",
+      "completed_at": "2026-12-02T08:09:49Z",
+      "summary": "KILL 2.3 — Réplica concluída: KILL mantido, nota 2,40 → 2,30 (pessimista 1,90). O único critério que mexeu foi a Lacuna competitiva, 3 → 2. "
     },
     "strategy": {
       "status": "pending"
@@ -51,7 +54,11 @@
       "status": "pending"
     }
   },
-  "decision": null,
+  "decision": {
+    "verdict": "kill",
+    "score": 2.3,
+    "rationale": "Réplica concluída: KILL mantido, nota 2,40 → 2,30 (pessimista 1,90). O único critério que mexeu foi a Lacuna competitiva, 3 → 2. A objeção O3 estava certa: o Brutalist não é só tecnologia e teve 232 pontos no Show HN. Encontrei também um concorrente PT que faltava (Notícias PT). Nenhuma objeção é fa"
+  },
   "stack": {
     "recipe": null,
     "app_dir": "app",
@@ -76,5 +83,18 @@
     "ref": null
   },
   "created": "2026-12-02",
-  "updated": "2026-12-02"
+  "updated": "2026-12-02",
+  "metrics_applied": [
+    "20261202T072531Z:checkpoint:research"
+  ],
+  "metrics": {
+    "turn_output_tokens_k": 615,
+    "research_tracks": 4,
+    "research_tracks_failed": 0,
+    "critic_fatal": 0,
+    "critic_major": 5,
+    "rebuttal": true,
+    "g1_score": 2.3,
+    "factory_rev": "06388cf"
+  }
 }

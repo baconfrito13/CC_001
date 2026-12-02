@@ -3,12 +3,12 @@
 > Notícias, economia, desporto e meteorologia num ecrã de texto simples que parece trabalho.
 
 <!-- factory:status:start -->
-**Estado:** 🟢 ativo · **Fase atual:** 01 Pesquisa · **Profundidade:** standard · **Score G1:** —
+**Estado:** 🟡 precisa de ti · **Fase atual:** 02 Estratégia · **Profundidade:** standard · **Score G1:** 2.3 (KILL)
 
 | # | Fase | Estado | Resumo |
 |---|---|---|---|
 | 00 | Receção | ✅ | web-static, ideia concreta, depth standard |
-| 01 | Pesquisa | 🔄 |  |
+| 01 | Pesquisa | ✅ | KILL 2.3 — Réplica concluída: KILL mantido, nota 2,40 → 2,30 (pessimista 1,90). O único critério que mexeu foi a Lacuna competitiva, 3 → 2.  |
 | 02 | Estratégia | ⬜ |  |
 | 03 | Marca | ⬜ |  |
 | 04 | Arquitetura | ⬜ |  |
